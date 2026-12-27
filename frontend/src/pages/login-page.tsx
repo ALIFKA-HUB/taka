@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion } from 'motion/react';
-import { AlertCircle, ArrowRight, ChefHat, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, ChefHat, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { ApiError } from '@/lib/api-client';
@@ -148,7 +148,14 @@ export function LoginPage() {
 
       {/* Right Calm Bento Well + Borderless Auth Card */}
       <div className="lg:col-span-6 rounded-[26px] bg-[var(--muted)] p-6 md:p-10 flex flex-col justify-between">
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-3.5 py-2 text-[13px] font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors fy-focus-ring"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Beranda</span>
+          </Link>
           <ThemeToggleButton
             className="h-11 w-11 md:h-11 md:w-11"
             iconClassName="h-[18px] w-[18px]"
