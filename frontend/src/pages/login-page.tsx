@@ -52,7 +52,9 @@ export function LoginPage() {
         setServerError(err.message);
       } else {
         setServerError(
-          'Tidak dapat terhubung ke server API. Pastikan backend berjalan di port 8080.'
+          import.meta.env.DEV
+            ? 'Tidak dapat terhubung ke server API. Pastikan backend berjalan di port 8080.'
+            : 'Tidak dapat terhubung ke server API. Periksa koneksi internet lalu coba lagi.'
         );
       }
     }

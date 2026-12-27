@@ -1,0 +1,14 @@
+# Never upload local secrets or local env files to Vercel builds
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Local docs, git history, and IDE files not needed at build/runtime
+docs/
+.git/
+.github/
+.vscode/
+.idea/

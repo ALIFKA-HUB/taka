@@ -1,6 +1,20 @@
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:8080' : '')
-).replace(/\/$/, '');
+function resolveApiBase(): string {
+  const configured = (import.meta.env.VITE_API_BASE_URL ?? '').trim();
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+  if (configured) {
+    const pointsToLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configured);
+    if (!pointsToLocal || isLocalHost) {
+      return configured.replace(/\/$/, '');
+    }
+    return '';
+  }
+  return import.meta.env.DEV ? 'http://localhost:8080' : '';
+}
+
+const API_BASE = resolveApiBase();
 
 /** Structured error thrown by apiRequest when the backend returns non-2xx JSON. */
 export class ApiError extends Error {
