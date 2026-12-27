@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { TakaLogoMark, TakaMascot, type TakaMood } from '@/components/brand/taka-mascot';
+import { TakaLogoMark, type TakaMood } from '@/components/brand/taka-mascot';
+import { TakaMascot3D, type TakaTrick } from '@/components/brand/taka-mascot-3d';
 import { MarginStatusBadge } from '@/components/ui/margin-status-badge';
 import { formatDeltaPP, formatIDR, formatPct, formatSignedIDR } from '@/lib/format';
 import type { MarginStatus } from '@/types/api';
@@ -35,6 +36,13 @@ function sliderColorFor(pct: number): string {
 export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPreviewProps) {
   const [ayamShock, setAyamShock] = useState(25);
   const [cabaiShock, setCabaiShock] = useState(40);
+  const [trickSignal, setTrickSignal] = useState<{ id: number; trick?: TakaTrick } | null>(null);
+  const trickSeq = useRef(0);
+
+  const nudgeMascot = (trick: TakaTrick) => {
+    trickSeq.current += 1;
+    setTrickSignal({ id: trickSeq.current, trick });
+  };
 
   const calc = useMemo(() => {
     const chickenCost = BASE_CHICKEN_COST * (1 + ayamShock / 100);
@@ -111,6 +119,7 @@ export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPrevi
             onClick={() => {
               setAyamShock(0);
               setCabaiShock(0);
+              nudgeMascot('double-bounce');
             }}
             className="rounded-full px-3 py-1.5 text-[12px] font-semibold text-[var(--lp-fg-soft)] hover:bg-[var(--lp-muted)] hover:text-[var(--lp-fg)] transition-colors cursor-pointer fy-focus-ring"
           >
@@ -121,6 +130,7 @@ export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPrevi
             onClick={() => {
               setAyamShock(25);
               setCabaiShock(40);
+              nudgeMascot('weigh-check');
             }}
             className="rounded-full bg-[var(--lp-mint-soft)] px-3 py-1.5 text-[12px] font-semibold text-[#05663a] dark:text-[#7bd93a] hover:brightness-95 transition-[filter] cursor-pointer fy-focus-ring"
           >
@@ -131,6 +141,7 @@ export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPrevi
             onClick={() => {
               setAyamShock(45);
               setCabaiShock(85);
+              nudgeMascot('wave-balance');
             }}
             className="rounded-full bg-[var(--lp-danger-soft)] px-3 py-1.5 text-[12px] font-semibold text-[var(--lp-danger)] hover:brightness-95 transition-[filter] cursor-pointer fy-focus-ring"
           >
@@ -361,14 +372,22 @@ export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPrevi
             </div>
           </div>
 
-          {/* Copilot Recommendation Card with Signature 3px Lime Bar + Rotating Arrow Pill CTA */}
-          <div className="rounded-[20px] bg-[var(--lp-bg)] p-4 sm:p-5 shadow-[var(--lp-shadow-card)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5 min-w-0">
-              <TakaMascot mood={calc.mood} size={48} label="Reaksi Taka Copilot" />
-              <div className="min-w-0 border-l-[3px] border-[#c9f25b] pl-3.5">
+          {/* Live 3D Taka Copilot Verdict Card with Signature 3px Lime Bar + Rotating Arrow Pill CTA */}
+          <div className="rounded-[20px] bg-[var(--lp-bg)] px-4 py-3.5 sm:px-5 sm:py-4 shadow-[var(--lp-shadow-card)] flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row items-center sm:items-center gap-3.5 min-w-0">
+              <div className="relative shrink-0">
+                <TakaMascot3D
+                  mood={calc.mood}
+                  size={112}
+                  width={122}
+                  trickSignal={trickSignal}
+                  label="Reaksi 3D Taka terhadap simulasi harga"
+                />
+              </div>
+              <div className="min-w-0 border-l-[3px] border-[#c9f25b] pl-3.5 text-left">
                 <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase text-[#05663a] dark:text-[#7bd93a]">
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  <span>Saran Taka Copilot</span>
+                  <span>Reaksi Live Taka · Klik Maskot</span>
                 </div>
                 <p className="mt-1 text-[13.5px] leading-[1.55] text-[var(--lp-fg-soft)]">
                   {calc.copilotTip}

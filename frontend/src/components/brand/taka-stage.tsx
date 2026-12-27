@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ACESFilmicToneMapping,
@@ -21,7 +21,7 @@ interface StageProps {
   children: ReactNode;
   mood: TakaMood;
   trackWindowPointer: boolean;
-  interaction: RefObject<TakaInteraction | null>;
+  interaction: TakaInteraction;
 }
 
 function lightStudio(scene: Scene, renderer: WebGLRenderer) {
@@ -106,8 +106,7 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
           environment = lightStudio(scene, renderer);
           const model = createTaka();
           scene.add(model.root);
-          animation = animateTaka(model, shadow);
-          interaction.current = animation;
+          animation = animateTaka(model, shadow, interaction);
         }
         if (resized) {
           const { clientWidth: width, clientHeight: height } = container;
@@ -119,7 +118,13 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
           camera.updateProjectionMatrix();
           resized = false;
         }
-        const delta = !previous || reduced.matches ? 0 : Math.min((now - previous) / 1000, 1 / 30);
+        // Resume on the paused pose without advancing through hidden time.
+        const delta =
+          initial || reduced.matches
+            ? 0
+            : previous
+              ? Math.min((now - previous) / 1000, 1 / 30)
+              : 1 / 60;
         previous = now;
         animation?.draw(currentMood.current, delta);
         renderer.render(scene, camera);
@@ -135,6 +140,13 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
       cancelAnimationFrame(frame);
       frame = 0;
       requestDraw();
+    }
+    function motionChanged() {
+      // Signals received in reduced motion must never replay on opt-in.
+      interaction.input.pending = null;
+      interaction.input.greet = false;
+      animation?.draw(currentMood.current, 0);
+      resume();
     }
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -165,7 +177,7 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
     pointerTarget.addEventListener('pointermove', point as EventListener, { passive: true });
     pointerTarget.addEventListener('pointerleave', reset);
     canvas.addEventListener('webglcontextlost', fail);
-    reduced.addEventListener('change', resume);
+    reduced.addEventListener('change', motionChanged);
     document.addEventListener('visibilitychange', resume);
 
     return () => {
@@ -175,9 +187,8 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
       pointerTarget.removeEventListener('pointermove', point as EventListener);
       pointerTarget.removeEventListener('pointerleave', reset);
       canvas.removeEventListener('webglcontextlost', fail);
-      reduced.removeEventListener('change', resume);
+      reduced.removeEventListener('change', motionChanged);
       document.removeEventListener('visibilitychange', resume);
-      interaction.current = null;
       invalidate.current = null;
       const resources = new Set<{ dispose(): void }>();
       scene.traverse(obj => {

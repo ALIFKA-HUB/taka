@@ -13,8 +13,7 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react';
-import { TakaLogoMark } from '@/components/brand/taka-mascot';
-import { TakaMascot3D } from '@/components/brand/taka-mascot-3d';
+import { TakaLogoMark, TakaMascot } from '@/components/brand/taka-mascot';
 import { formatPct } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -349,17 +348,23 @@ export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowc
               <h3 className="text-[14px] font-bold tracking-[-0.02em]">
                 Taka Copilot &amp; Antrean Live
               </h3>
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 @[24rem]:flex-row">
-                <div inert={demoLoading}>
-                  <TakaMascot3D
-                    size={92}
-                    trackWindowPointer
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 @[24rem]:flex-row">
+                <button
+                  type="button"
+                  disabled={demoLoading}
+                  onClick={onLaunchOwnerDemo}
+                  aria-label="Buka demo dasbor pemilik bersama Taka"
+                  className={cn(
+                    focus,
+                    'shrink-0 cursor-pointer rounded-[22px] disabled:opacity-60'
+                  )}
+                >
+                  <TakaMascot
+                    size={68}
                     mood={chartMode === 'shock' ? 'alert' : 'happy'}
-                    onClick={onLaunchOwnerDemo}
-                    label="Buka demo dasbor pemilik bersama Taka"
-                    className={focus}
+                    label="Status Taka Copilot"
                   />
-                </div>
+                </button>
                 <ul className="w-full min-w-0 space-y-1.5 text-[11.5px] leading-[1.45] font-medium [&>li]:flex [&>li]:items-center [&>li]:gap-2 [&>li]:rounded-[12px] [&>li]:bg-[#fafbfa] [&>li]:px-2.5 [&>li]:py-2 dark:[&>li]:bg-[#111712] [&_svg]:shrink-0">
                   <li>
                     <TrendingUp

@@ -22,6 +22,13 @@ import {
 const radius = (y: number) => (1 - 0.29 * y - 0.06 * y * y) * 0.84;
 const depth = (x: number, y: number) => 0.91 * Math.sqrt(radius(y) ** 2 * (1 - y * y) - x * x);
 const inset = 0.045;
+const palette = {
+  sage: new Color('#8fbb9b'),
+  amber: new Color('#edb565'),
+  rose: new Color('#e78b85'),
+  walnut: new Color('#8a6345'),
+  honey: new Color('#b57732'),
+};
 
 function seedGeometry() {
   const positions: number[] = [];
@@ -105,7 +112,7 @@ export function createTaka() {
   const feet = new MeshStandardMaterial({ color: '#19482c', roughness: 0.6 });
   const sage = new MeshStandardMaterial({ color: '#58986d', roughness: 0.6 });
   const vein = new MeshStandardMaterial({ color: '#48845b', roughness: 0.64 });
-  const wood = new MeshStandardMaterial({ color: '#8a6345', roughness: 0.65 });
+  const wood = new MeshStandardMaterial({ color: palette.walnut, roughness: 0.65 });
   const ink = new MeshStandardMaterial({ color: '#122b1c', roughness: 0.58 });
   const gloss = new MeshPhysicalMaterial({
     color: '#122b1c',
@@ -115,7 +122,7 @@ export function createTaka() {
     envMapIntensity: 0.13,
   });
   const shine = new MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-  const blush = new MeshStandardMaterial({ color: '#8fbb9b', roughness: 0.8 });
+  const blush = new MeshStandardMaterial({ color: palette.sage, roughness: 0.8 });
 
   function part(
     parent: Object3D,
@@ -197,15 +204,31 @@ export function createTaka() {
     false
   );
 
+  const crescent = new TubeGeometry(
+    new QuadraticBezierCurve3(
+      new Vector3(-0.092, -0.025, 0.01),
+      new Vector3(0, 0.093, 0.01),
+      new Vector3(0.092, -0.025, 0.01)
+    ),
+    12,
+    0.021,
+    8,
+    false
+  );
   const sides = [-1, 1].map(side => {
-    oval(root, feet, side * 0.365, -0.975, 0.09, 0.19, 0.118, 0.23).rotation.z = -side * 0.12;
+    const foot = oval(root, feet, side * 0.365, -0.975, 0.09, 0.19, 0.118, 0.23);
+    foot.rotation.z = -side * 0.12;
     oval(smile, ink, side * 0.137, 0.034, -0.014, 0.023, 0.023, 0.023);
 
     const eye = new Group();
     head.add(eye);
-    oval(eye, gloss, 0, 0, 0, 0.088, 0.12, 0.057);
-    oval(eye, shine, -0.024, 0.046, 0.052, 0.022, 0.026, 0.012);
-    oval(eye, shine, 0.023, 0.016, 0.057, 0.009, 0.009, 0.007);
+    const iris = new Group();
+    eye.add(iris);
+    oval(iris, gloss, 0, 0, 0, 0.088, 0.12, 0.057);
+    oval(iris, shine, -0.024, 0.046, 0.052, 0.022, 0.026, 0.012);
+    oval(iris, shine, 0.023, 0.016, 0.057, 0.009, 0.009, 0.007);
+    const lid = part(eye, crescent, ink);
+    lid.visible = false;
     const cheek = oval(
       head,
       blush,
@@ -238,10 +261,10 @@ export function createTaka() {
     leaf.position.set(0, -0.105, 0.075);
     part(leaf, blade, sage, 0, -0.39, 0);
     part(leaf, rib, vein, 0, -0.39, 0);
-    return { eye, brow, leaf, hanger, side };
+    return { eye, iris, lid, brow, leaf, hanger, foot, side };
   });
 
-  return { root, head, beam, sides, wood, blush, smile, mouth };
+  return { root, head, beam, sides, wood, blush, smile, mouth, palette, positionEye };
 }
 
 export function positionEye(eye: Group, x: number, y: number) {

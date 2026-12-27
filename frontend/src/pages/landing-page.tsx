@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -12,9 +12,11 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Wand2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { TakaLogoMark } from '@/components/brand/taka-mascot';
+import { TakaLogoMark, type TakaMood } from '@/components/brand/taka-mascot';
+import { TakaMascot3D, type TakaTrick } from '@/components/brand/taka-mascot-3d';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle-button';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { HeroShowcaseWindow } from '@/features/landing/components/hero-showcase-window';
@@ -107,17 +109,74 @@ const FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
+const HERO_MOODS: Array<{ id: TakaMood; label: string; line: string; trick: TakaTrick }> = [
+  {
+    id: 'happy',
+    label: 'Senang',
+    line: 'Margin sehat di atas 30%! Klik atau putar aku buat lihat trik.',
+    trick: 'double-bounce',
+  },
+  {
+    id: 'thinking',
+    label: 'Mikir',
+    line: 'Lagi menimbang susut ayam 80% dan titik impas bulanan...',
+    trick: 'weigh-check',
+  },
+  {
+    id: 'alert',
+    label: 'Waspada',
+    line: 'Harga ayam mulai naik +25%! Siapkan Opsi A Ceiling Rp 500.',
+    trick: 'wave-balance',
+  },
+  {
+    id: 'panic',
+    label: 'Panik',
+    line: 'Cabai +80%! Margin menu kritis, ayo koreksi harga sekarang!',
+    trick: 'spin-hop',
+  },
+];
+
+const TRICK_LINES: Record<TakaTrick, { badge: string; line: string }> = {
+  'spin-hop': {
+    badge: 'Putar 360°',
+    line: 'Wiuuu! Siap jaga margin katalog dari lonjakan pasar.',
+  },
+  'wave-balance': {
+    badge: 'Joget Timbangan',
+    line: 'Timbangan daun seimbang, HPP dan harga jual ikut tenang!',
+  },
+  'double-bounce': {
+    badge: 'Lompat Ganda',
+    line: 'Boing-boing! Semua 5 menu terpantau dengan desimal eksak.',
+  },
+  'peek-wink': {
+    badge: 'Kedip Rahasia',
+    line: 'Psst... di Mode Dapur, staf tetap 0% melihat angka HPP!',
+  },
+  'weigh-check': {
+    badge: 'Timbang AP → EP',
+    line: '1 kg ayam mentah = 800 g siap saji. Semua susut tercatat!',
+  },
+};
+
 function MaskedWordLine({
   words,
   startIndex = 0,
   reduced = false,
+  align = 'center',
 }: {
   words: Array<{ text: string; gradient?: boolean }>;
   startIndex?: number;
   reduced?: boolean;
+  align?: 'center' | 'left';
 }) {
   return (
-    <span className="flex flex-wrap justify-center gap-x-[0.25em]">
+    <span
+      className={cn(
+        'flex flex-wrap gap-x-[0.25em]',
+        align === 'left' ? 'justify-center lg:justify-start' : 'justify-center'
+      )}
+    >
       {words.map((item, idx) => (
         <span
           key={`${item.text}-${idx}`}
@@ -149,6 +208,36 @@ export function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
   const [faqQuery, setFaqQuery] = useState('');
   const [openFaqId, setOpenFaqId] = useState<string>('yield');
+  const [heroMood, setHeroMood] = useState<TakaMood>('happy');
+  const [heroBubble, setHeroBubble] = useState<{ badge: string; line: string }>({
+    badge: 'Taka 3D Live',
+    line: 'Klik aku buat lihat 5 trik animasi, atau drag buat putar 360°!',
+  });
+  const [heroTrickSignal, setHeroTrickSignal] = useState<{ id: number; trick?: TakaTrick } | null>(
+    null
+  );
+  const heroTrickSeq = useRef(0);
+  const skipNextTrickBubble = useRef(false);
+
+  const handleHeroTrick = useCallback((trick: TakaTrick) => {
+    if (skipNextTrickBubble.current) {
+      skipNextTrickBubble.current = false;
+      return;
+    }
+    setHeroBubble(TRICK_LINES[trick]);
+  }, []);
+
+  const triggerHeroTrick = (trick?: TakaTrick) => {
+    heroTrickSeq.current += 1;
+    setHeroTrickSignal({ id: heroTrickSeq.current, trick });
+  };
+
+  const selectHeroMood = (moodOption: (typeof HERO_MOODS)[number]) => {
+    setHeroMood(moodOption.id);
+    setHeroBubble({ badge: `Mood ${moodOption.label}`, line: moodOption.line });
+    skipNextTrickBubble.current = true;
+    triggerHeroTrick(moodOption.trick);
+  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 18);
@@ -286,118 +375,215 @@ export function LandingPage() {
       </header>
 
       <main>
-        {/* BAND 1B: Luminous Dot-Grid Hero + Floating Interactive Taka Showcase */}
-        <section className="relative overflow-hidden bg-[var(--lp-bg)] lp-dot-grid pt-[112px] sm:pt-[128px] pb-20 sm:pb-28">
+        {/* BAND 1B: Luminous Dot-Grid Hero + Prominent 3D Taka Mascot Spotlight + Floating Showcase */}
+        <section className="relative overflow-hidden bg-[var(--lp-bg)] lp-dot-grid pt-[104px] sm:pt-[118px] pb-20 sm:pb-28">
           <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-            <div className="mx-auto max-w-[940px] text-center">
-              {/* Announcement Pill */}
-              <motion.a
-                href="#simulasi"
-                initial={prefersReduced ? false : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, ease: EASE_OUT }}
-                className="inline-flex items-center gap-2.5 rounded-full bg-[var(--lp-bg)] py-1.5 pl-1.5 pr-3.5 text-[12.5px] font-medium text-[var(--lp-fg)] shadow-[var(--lp-shadow-pill)] hover:brightness-98 transition-[filter] fy-focus-ring"
-              >
-                <span className="rounded-full bg-[#08a35b] px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  Baru
-                </span>
-                <span>Taka Copilot AI &amp; Maskot 3D interaktif kini aktif</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-[#08a35b]" />
-              </motion.a>
-
-              {/* Masked Word-by-Word 800 Display Headline (2 crisp balanced lines) */}
-              <h1 className="mt-7 text-[38px] sm:text-[56px] lg:text-[68px] font-extrabold leading-[1.05] tracking-[-0.045em] text-[var(--lp-fg)]">
-                <MaskedWordLine
-                  words={[{ text: 'Tutup' }, { text: 'bocor' }, { text: 'margin' }]}
-                  startIndex={0}
-                  reduced={prefersReduced}
-                />
-                <MaskedWordLine
-                  words={[
-                    { text: 'dengan' },
-                    { text: 'intelijen', gradient: true },
-                    { text: 'HPP', gradient: true },
-                    { text: 'kuliner', gradient: true },
-                  ]}
-                  startIndex={3}
-                  reduced={prefersReduced}
-                />
-              </h1>
-
-              {/* Subheadline */}
-              <motion.p
-                initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.24, ease: EASE_OUT }}
-                className="mx-auto mt-6 max-w-[54ch] text-[15.5px] sm:text-[17px] leading-[1.6] text-[var(--lp-fg-soft)]"
-              >
-                Hitung susut masak AP → EP secara eksak, uji lonjakan harga bahan baku 60fps, dan
-                pisahkan rahasia modal dari takaran dapur lewat RBAC.
-              </motion.p>
-
-              {/* Dual Signature Pill CTAs with Rotating Arrow Bubbles */}
-              <motion.div
-                initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.32, ease: EASE_OUT }}
-                className="mt-8 flex flex-wrap items-center justify-center gap-3.5"
-              >
-                <button
-                  type="button"
-                  disabled={demoRoleLoading !== null}
-                  onClick={() => void launchDemo('OWNER')}
-                  className="lp-pill-primary cursor-pointer disabled:opacity-60 fy-focus-ring"
+            <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-8">
+              {/* Left 7 Cols: Editorial Copy & Dual Pill CTAs */}
+              <div className="lg:col-span-7 text-center lg:text-left">
+                {/* Announcement Pill */}
+                <motion.a
+                  href="#simulasi"
+                  initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, ease: EASE_OUT }}
+                  className="inline-flex items-center gap-2.5 rounded-full bg-[var(--lp-bg)] py-1.5 pl-1.5 pr-3.5 text-[12.5px] font-medium text-[var(--lp-fg)] shadow-[var(--lp-shadow-pill)] hover:brightness-98 transition-[filter] fy-focus-ring"
                 >
-                  {demoRoleLoading === 'OWNER' ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : null}
-                  <span>Coba Demo Owner (1 Klik)</span>
-                  <span className="lp-pill-bubble bg-white/22 text-white">
-                    <ArrowUpRight className="h-4 w-4" strokeWidth={2.2} />
+                  <span className="rounded-full bg-[#08a35b] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                    Baru
                   </span>
-                </button>
+                  <span>Taka Copilot AI &amp; Maskot 3D interaktif kini aktif</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#08a35b]" />
+                </motion.a>
 
-                <button
-                  type="button"
-                  disabled={demoRoleLoading !== null}
-                  onClick={() => void launchDemo('STAFF')}
-                  className="lp-pill-secondary cursor-pointer disabled:opacity-60 fy-focus-ring"
+                {/* Masked Word-by-Word 800 Display Headline (2 crisp balanced lines) */}
+                <h1 className="mt-6 text-[36px] sm:text-[50px] lg:text-[48px] xl:text-[56px] font-extrabold leading-[1.05] tracking-[-0.044em] text-[var(--lp-fg)]">
+                  <MaskedWordLine
+                    words={[{ text: 'Tutup' }, { text: 'bocor' }, { text: 'margin' }]}
+                    startIndex={0}
+                    reduced={prefersReduced}
+                    align="left"
+                  />
+                  <MaskedWordLine
+                    words={[
+                      { text: 'dengan' },
+                      { text: 'intelijen', gradient: true },
+                      { text: 'HPP.', gradient: true },
+                    ]}
+                    startIndex={3}
+                    reduced={prefersReduced}
+                    align="left"
+                  />
+                </h1>
+
+                {/* Subheadline */}
+                <motion.p
+                  initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, delay: 0.22, ease: EASE_OUT }}
+                  className="mx-auto lg:mx-0 mt-5 max-w-[52ch] text-[15.5px] sm:text-[17px] leading-[1.6] text-[var(--lp-fg-soft)]"
                 >
-                  {demoRoleLoading === 'STAFF' ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#08a35b]" />
-                  ) : (
-                    <ChefHat className="h-4 w-4 text-[#08a35b]" />
-                  )}
-                  <span>Mode Dapur Staff</span>
-                  <span className="lp-pill-bubble bg-[var(--lp-mint-soft)] text-[#08a35b] dark:text-[#7bd93a]">
-                    <ArrowUpRight className="h-4 w-4" strokeWidth={2.2} />
-                  </span>
-                </button>
-              </motion.div>
+                  Hitung susut masak AP → EP secara eksak, uji lonjakan harga bahan baku 60fps, dan
+                  pisahkan rahasia modal dari takaran dapur lewat RBAC.
+                </motion.p>
 
-              {/* Verified Stack Proof Line (replaces fake brand logos cleanly) */}
+                {/* Dual Signature Pill CTAs with Rotating Arrow Bubbles */}
+                <motion.div
+                  initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, delay: 0.3, ease: EASE_OUT }}
+                  className="mt-8 flex flex-wrap items-center justify-center lg:justify-start gap-3.5"
+                >
+                  <button
+                    type="button"
+                    disabled={demoRoleLoading !== null}
+                    onClick={() => void launchDemo('OWNER')}
+                    className="lp-pill-primary cursor-pointer disabled:opacity-60 fy-focus-ring"
+                  >
+                    {demoRoleLoading === 'OWNER' ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : null}
+                    <span>Coba Demo Owner (1 Klik)</span>
+                    <span className="lp-pill-bubble bg-white/22 text-white">
+                      <ArrowUpRight className="h-4 w-4" strokeWidth={2.2} />
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={demoRoleLoading !== null}
+                    onClick={() => void launchDemo('STAFF')}
+                    className="lp-pill-secondary cursor-pointer disabled:opacity-60 fy-focus-ring"
+                  >
+                    {demoRoleLoading === 'STAFF' ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#08a35b]" />
+                    ) : (
+                      <ChefHat className="h-4 w-4 text-[#08a35b]" />
+                    )}
+                    <span>Mode Dapur Staff</span>
+                    <span className="lp-pill-bubble bg-[var(--lp-mint-soft)] text-[#08a35b] dark:text-[#7bd93a]">
+                      <ArrowUpRight className="h-4 w-4" strokeWidth={2.2} />
+                    </span>
+                  </button>
+                </motion.div>
+
+                {/* Verified Stack Proof Line */}
+                <motion.div
+                  initial={prefersReduced ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.45, delay: 0.38, ease: EASE_OUT }}
+                  className="mt-6 flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 font-mono text-[12px] text-[var(--lp-fg-faint)]"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#08a35b]" />
+                    Go + PostgreSQL Neon
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#08a35b]" />
+                    Aritmetika Desimal Eksak
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#08a35b]" />
+                    RBAC 0% Bocor HPP
+                  </span>
+                </motion.div>
+              </div>
+
+              {/* Right 5 Cols: Flagship Interactive 3D Taka Mascot Spotlight */}
               <motion.div
-                initial={prefersReduced ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.45, delay: 0.4, ease: EASE_OUT }}
-                className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono text-[12px] text-[var(--lp-fg-faint)]"
+                initial={prefersReduced ? false : { opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ duration: 0.55, delay: 0.14, ease: EASE_OUT }}
+                className="lg:col-span-5 relative flex flex-col items-center"
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#08a35b]" />
-                  Go + PostgreSQL Neon
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#08a35b]" />
-                  Aritmetika Desimal Eksak
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#08a35b]" />
-                  RBAC 0% Bocor HPP
-                </span>
+                {/* Luminous Emerald-Lime Aura Halo behind pure 3D figurine */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-radial from-[#7bd93a]/30 via-[#08a35b]/16 to-transparent blur-2xl dark:from-[#19c46e]/22 dark:via-[#08a35b]/12"
+                />
+
+                {/* Live Interactive Speech Bubble */}
+                <div className="mb-2 min-h-[64px] w-full max-w-[340px] flex items-end justify-center">
+                  <motion.div
+                    key={`${heroBubble.badge}:${heroBubble.line}`}
+                    data-testid="hero-mascot-bubble"
+                    initial={prefersReduced ? false : { opacity: 0, y: 5, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.18, ease: EASE_OUT }}
+                    className="relative rounded-[18px] bg-[var(--lp-bg)] px-4 py-2.5 text-center shadow-[var(--lp-shadow-card)]"
+                  >
+                    <div className="flex items-center justify-center gap-1.5 font-mono text-[10.5px] font-medium uppercase text-[#05663a] dark:text-[#7bd93a]">
+                      <Sparkles className="h-3 w-3" />
+                      <span>{heroBubble.badge}</span>
+                    </div>
+                    <p className="mt-0.5 text-[12.5px] font-medium leading-[1.4] text-[var(--lp-fg)]">
+                      {heroBubble.line}
+                    </p>
+                  </motion.div>
+                </div>
+
+                {/* Pure Frameless Giant 3D Taka Figurine */}
+                <div className="relative flex items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-4 bottom-2 h-10 rounded-full bg-radial from-[#08a35b]/25 to-transparent blur-md dark:from-[#19c46e]/25"
+                  />
+                  <TakaMascot3D
+                    mood={heroMood}
+                    size={212}
+                    width={236}
+                    trackWindowPointer
+                    onTrick={handleHeroTrick}
+                    trickSignal={heroTrickSignal}
+                    label="Maskot 3D Taka interaktif. Klik untuk melihat trik animasi atau geser untuk memutar."
+                  />
+                </div>
+
+                {/* Interactive Mood Switcher + Trick Playground Bar */}
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                  <div
+                    role="group"
+                    aria-label="Pilih ekspresi maskot Taka"
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--lp-bg)] p-1 shadow-[var(--lp-shadow-pill)]"
+                  >
+                    {HERO_MOODS.map(item => {
+                      const active = heroMood === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => selectHeroMood(item)}
+                          className={cn(
+                            'rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition-colors cursor-pointer fy-focus-ring',
+                            active
+                              ? 'bg-[#08140f] text-white dark:bg-[#19c46e] dark:text-[#04291a]'
+                              : 'text-[var(--lp-fg-soft)] hover:text-[var(--lp-fg)]'
+                          )}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => triggerHeroTrick()}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#c9f25b] px-3.5 py-2 text-[11.5px] font-bold text-[#08140f] shadow-[0_8px_18px_-10px_rgb(8_20_15/0.4)] hover:bg-[#d6f778] active:scale-95 transition-[background-color,transform] cursor-pointer fy-focus-ring"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                    <span>Coba Trik</span>
+                  </button>
+                </div>
+
+                <p className="mt-2 font-mono text-[11px] text-[var(--lp-fg-faint)]">
+                  Klik untuk 5 trik animasi · Drag untuk putar 360°
+                </p>
               </motion.div>
             </div>
 
-            {/* Floating Interactive Hero Product Window + Live 3D Taka Mascot (Astra 6.3) */}
+            {/* Floating Interactive Hero Product Window (Astra 6.3) */}
             <div className="mt-12 sm:mt-16">
               <HeroShowcaseWindow
                 onLaunchOwnerDemo={() => void launchDemo('OWNER')}
