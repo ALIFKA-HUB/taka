@@ -37,7 +37,12 @@ func main() {
 	rootCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	conns, err := db.ConnectAndMigrate(rootCtx, cfg.DatabaseURL, cfg.DirectDatabaseURL)
+	var conns *db.Connections
+	if cfg.SkipMigrations {
+		conns, err = db.ConnectPoolOnly(rootCtx, cfg.DatabaseURL)
+	} else {
+		conns, err = db.ConnectAndMigrate(rootCtx, cfg.DatabaseURL, cfg.DirectDatabaseURL)
+	}
 	if err != nil {
 		slog.Error("database initialization failed", "err", err)
 		os.Exit(1)
