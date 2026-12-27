@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { TakaLogoMark, TakaMascot } from '@/components/brand/taka-mascot';
+import { TakaMascot3D } from '@/components/brand/taka-mascot-3d';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle-button';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { MiniShockPreview } from '@/features/landing/components/mini-shock-preview';
@@ -228,7 +229,7 @@ export function LandingPage() {
           </header>
 
           {/* Center Hero Content */}
-          <div className="relative z-10 mx-auto max-w-[920px] px-5 sm:px-8 pt-10 sm:pt-14 md:pt-16 pb-32 sm:pb-36 md:pb-40 text-center">
+          <div className="relative z-10 mx-auto max-w-[920px] px-5 sm:px-8 pt-10 sm:pt-14 md:pt-16 pb-40 sm:pb-44 text-center">
             <motion.div
               initial={prefersReduced ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -322,9 +323,7 @@ export function LandingPage() {
               transition={{ duration: 0.7, delay: 0.22, ease: EASE_BOTANICAL }}
               className="pointer-events-auto absolute left-1/2 bottom-[24px] sm:bottom-[30px] -translate-x-1/2 z-10 flex flex-col items-center"
             >
-              <div className="transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5">
-                <TakaMascot mood="happy" size={88} onDark label="Maskot Taka menyapa di beranda" />
-              </div>
+              <TakaMascot3D size={136} trackWindowPointer />
             </motion.div>
 
             {/* Foreground deep forest wave crest */}
@@ -337,7 +336,6 @@ export function LandingPage() {
               <path
                 d="M0,36 C310,82 540,12 820,46 C1080,76 1270,22 1440,42 L1440,120 L0,120 Z"
                 fill="#165736"
-                fillOpacity="0.88"
               />
               <path
                 d="M0,66 C340,34 610,88 920,62 C1170,42 1320,62 1440,54 L1440,120 L0,120 Z"

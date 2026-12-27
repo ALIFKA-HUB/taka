@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { TakaLogoMark, TakaMascot } from '@/components/brand/taka-mascot';
+import { TakaMascot3D } from '@/components/brand/taka-mascot-3d';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle-button';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { TakaCopilotModal } from '@/features/copilot/components/taka-copilot-panel';
@@ -110,6 +111,13 @@ function highlightMatch(text: string, query: string): ReactNode {
   );
 }
 
+// Only mount one sidebar, including during drawer exit and breakpoint changes.
+const desktop = window.matchMedia('(min-width: 48rem)');
+function subscribeDesktop(onChange: () => void) {
+  desktop.addEventListener('change', onChange);
+  return () => desktop.removeEventListener('change', onChange);
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, workspace, logout } = useAuth();
   const navigate = useNavigate();
@@ -125,6 +133,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const statusWrapRef = useRef<HTMLDivElement | null>(null);
 
   const isOwner = user?.role === 'OWNER';
+  const isDesktop = useSyncExternalStore(subscribeDesktop, () => desktop.matches);
+  const copilotLabel = isOwner ? 'Tanya Taka' : 'Asisten Dapur';
 
   const allNavItems = useMemo(
     () => (isOwner ? [...OWNER_PRIMARY_LINKS, ...OWNER_SECONDARY_LINKS] : STAFF_LINKS),
@@ -290,34 +300,32 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </nav>
 
-      {/* Concentric-ring dark swirl Taka Copilot card */}
-      <div className="mx-4 mt-4 fy-swirl p-4">
-        <div className="flex items-center justify-between gap-2">
-          <TakaMascot mood={isOwner ? 'happy' : 'calm'} size={48} onDark label="Maskot Taka" />
-          <span className="rounded-[6px] px-2 py-0.5 text-[10.5px] font-medium text-[#b9e6cb] shadow-[inset_0_0_0_1px_rgb(185_230_203/0.4)]">
-            Copilot AI
-          </span>
-        </div>
-        <p className="mt-2.5 text-[17.5px] font-normal leading-[1.2] tracking-[-0.02em] text-[#eef6f1]">
-          {isOwner ? 'Tanya Taka soal margin' : 'Asisten takaran dapur'}
-        </p>
-        <p className="mt-1 text-[12px] text-[#b9d4c3] truncate">
-          {isOwner ? `${workspace?.name ?? 'UMKM Kuliner'} · Neon DB` : 'Read-only · 0% ekspos HPP'}
-        </p>
-        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#eef6f1]/20">
-          <div className="h-full w-[72%] rounded-full bg-[#eef6f1]" />
-        </div>
-        <button
-          type="button"
+      <div className="relative mx-auto mt-3 mb-6 shrink-0">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -bottom-2 h-11 rounded-full bg-radial from-[var(--fy-600)]/20 to-transparent to-70% dark:from-[var(--fy-400)]/20"
+        />
+        <TakaMascot3D
+          size={164}
+          width={180}
+          mood={isOwner ? 'happy' : 'calm'}
+          trackWindowPointer
+          className="group"
+          label={`${copilotLabel} · Ctrl+K`}
           onClick={() => {
             setMobileOpen(false);
             openCopilotWith('');
           }}
-          className="mt-3.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-[#165736] px-3.5 py-2.5 text-[13.5px] font-semibold leading-[18px] text-[#eef6f1] transition-colors duration-150 hover:bg-[#1d7347] cursor-pointer focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_#eef6f1]"
         >
-          <Sparkles className="h-3.5 w-3.5" />
-          Tanya Taka
-        </button>
+          <span
+            aria-hidden="true"
+            className="absolute top-full inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[var(--card)] px-3 py-1 text-xs font-medium text-[var(--foreground)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100 motion-safe:transition-opacity"
+          >
+            <span className="size-1.5 rounded-full bg-[var(--fy-700)] dark:bg-[var(--fy-400)] motion-safe:animate-pulse" />
+            {copilotLabel}
+            <span className="text-[var(--muted-foreground)]">· Ctrl+K</span>
+          </span>
+        </TakaMascot3D>
       </div>
     </div>
   );
@@ -331,37 +339,36 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-[100dvh] bg-[var(--background)] p-2.5 md:p-[14px] flex gap-[14px]">
-      {/* Desktop Sidebar Rail */}
-      <aside className="hidden md:block w-[252px] shrink-0 sticky top-[14px] h-[calc(100dvh-28px)]">
-        {sidebarContent}
-      </aside>
-
-      {/* Mobile Off-Canvas Drawer */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 md:hidden flex bg-[#0a0e0b]/45 backdrop-blur-[2px] p-3"
-            onClick={e => {
-              if (e.target === e.currentTarget) setMobileOpen(false);
-            }}
-          >
+      {isDesktop ? (
+        <aside className="hidden md:block w-[252px] shrink-0 sticky top-[14px] h-[calc(100dvh-28px)]">
+          {sidebarContent}
+        </aside>
+      ) : (
+        <AnimatePresence>
+          {mobileOpen && (
             <motion.div
-              initial={{ x: -290 }}
-              animate={{ x: 0 }}
-              exit={{ x: -290 }}
-              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-              className="w-[268px] max-w-[84vw] h-full"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-50 md:hidden flex bg-[#0a0e0b]/45 backdrop-blur-[2px] p-3"
+              onClick={e => {
+                if (e.target === e.currentTarget) setMobileOpen(false);
+              }}
             >
-              {sidebarContent}
+              <motion.div
+                initial={{ x: -290 }}
+                animate={{ x: 0 }}
+                exit={{ x: -290 }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                className="w-[268px] max-w-[84vw] h-full"
+              >
+                {sidebarContent}
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
+          )}
+        </AnimatePresence>
+      )}
       {/* Right Column: Top Header Bar + Main Bento Well */}
       <div className="flex-1 min-w-0 flex flex-col gap-[14px]">
         {/* Top Header Bar */}

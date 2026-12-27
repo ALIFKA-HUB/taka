@@ -18,6 +18,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
+          'vendor-three-core': [path.resolve(__dirname, 'node_modules/three/build/three.core.js')],
+          'vendor-three': ['three'],
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           'vendor-charts': ['recharts'],
           'vendor-forms': ['react-hook-form', '@hookform/resolvers', 'zod'],

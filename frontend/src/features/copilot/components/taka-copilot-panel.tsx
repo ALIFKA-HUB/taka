@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUpRight, Loader2, Send, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { TakaMascot, type TakaMood } from '@/components/brand/taka-mascot';
+import type { TakaMood } from '@/components/brand/taka-mascot';
+import { TakaMascot3D } from '@/components/brand/taka-mascot-3d';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { askTakaCopilot } from '@/features/copilot/api/copilot-api';
@@ -135,7 +136,7 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
             {/* Header with live Taka Mascot */}
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
               <div className="flex items-center gap-3 min-w-0">
-                <TakaMascot mood={mascotMood} size={52} label="Taka Copilot" />
+                <TakaMascot3D mood={mascotMood} size={72} />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--foreground)]">
