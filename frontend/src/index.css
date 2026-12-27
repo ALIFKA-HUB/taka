@@ -110,6 +110,30 @@ body {
     color 220ms var(--taste-ease);
 }
 
+/* Native circular theme reveal (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Freeze CSS color transitions during snapshot capture so cards and charts
+   switch crisply inside the circular clip-path with zero mid-fade ghosting. */
+html[data-theme-transitioning='true'],
+html[data-theme-transitioning='true'] *,
+html[data-theme-transitioning='true'] *::before,
+html[data-theme-transitioning='true'] *::after {
+  transition: none !important;
+}
+
 ::selection {
   background-color: var(--fy-mark-bg);
   color: var(--foreground);

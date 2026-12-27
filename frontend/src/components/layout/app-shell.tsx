@@ -10,19 +10,17 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   Package,
   Search,
   Sparkles,
-  Sun,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { TakaLogoMark, TakaMascot } from '@/components/brand/taka-mascot';
+import { ThemeToggleButton } from '@/components/ui/theme-toggle-button';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { TakaCopilotModal } from '@/features/copilot/components/taka-copilot-panel';
-import { useTheme } from '@/hooks/use-theme';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -114,7 +112,6 @@ function highlightMatch(text: string, query: string): ReactNode {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, workspace, logout } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -469,19 +466,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Right: Theme Switch + Status Pill + Account Profile + Logout */}
           <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-              title={isDark ? 'Mode Terang' : 'Mode Gelap'}
-              className="grid h-11 w-11 md:h-12 md:w-12 place-items-center rounded-full bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 fy-focus-ring"
-            >
-              {isDark ? (
-                <Sun className="h-[19px] w-[19px]" strokeWidth={1.8} />
-              ) : (
-                <Moon className="h-[19px] w-[19px]" strokeWidth={1.8} />
-              )}
-            </button>
+            <ThemeToggleButton />
 
             <div ref={statusWrapRef} className="relative">
               <button

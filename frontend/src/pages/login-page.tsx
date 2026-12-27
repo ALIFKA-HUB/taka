@@ -4,14 +4,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion } from 'motion/react';
-import { AlertCircle, ArrowRight, ChefHat, Loader2, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { AlertCircle, ArrowRight, ChefHat, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
 import { ApiError } from '@/lib/api-client';
 import { TakaLogoMark, TakaMascot } from '@/components/brand/taka-mascot';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ThemeToggleButton } from '@/components/ui/theme-toggle-button';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Masukkan alamat email yang valid.'),
@@ -22,7 +22,6 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const { user, login } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
   const [selectedDemo, setSelectedDemo] = useState<'OWNER' | 'STAFF' | null>(null);
@@ -150,18 +149,10 @@ export function LoginPage() {
       {/* Right Calm Bento Well + Borderless Auth Card */}
       <div className="lg:col-span-6 rounded-[26px] bg-[var(--muted)] p-6 md:p-10 flex flex-col justify-between">
         <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-            className="grid h-11 w-11 place-items-center rounded-full bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition-transform duration-200 hover:-translate-y-0.5 fy-focus-ring"
-          >
-            {isDark ? (
-              <Sun className="h-[18px] w-[18px]" />
-            ) : (
-              <Moon className="h-[18px] w-[18px]" />
-            )}
-          </button>
+          <ThemeToggleButton
+            className="h-11 w-11 md:h-11 md:w-11"
+            iconClassName="h-[18px] w-[18px]"
+          />
         </div>
 
         <motion.div
