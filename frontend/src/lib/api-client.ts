@@ -1,4 +1,6 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/$/, '');
+const API_BASE = (
+  import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:8080' : '')
+).replace(/\/$/, '');
 
 /** Structured error thrown by apiRequest when the backend returns non-2xx JSON. */
 export class ApiError extends Error {

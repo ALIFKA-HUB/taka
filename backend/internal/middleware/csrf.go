@@ -69,7 +69,7 @@ func CSRFProtection(allowedOrigins []string) gin.HandlerFunc {
 		}
 
 		sameHostScheme := "http"
-		if c.Request.TLS != nil {
+		if c.Request.TLS != nil || strings.EqualFold(strings.TrimSpace(c.GetHeader("X-Forwarded-Proto")), "https") {
 			sameHostScheme = "https"
 		}
 		sameHostOrigin := sameHostScheme + "://" + strings.ToLower(c.Request.Host)

@@ -24,6 +24,8 @@ type Config struct {
 	DemoSeedPassword    string
 	GeminiAPIKey        string
 	GeminiModel         string
+	IsServerless        bool
+	SkipMigrations      bool
 }
 
 // Load reads environment variables (with optional local .env fallback) and enforces
@@ -32,7 +34,14 @@ func Load() (*Config, error) {
 	// Ignore error when .env is absent so real OS/hosting env vars always take precedence.
 	_ = godotenv.Load()
 
-	appEnv := strings.ToLower(strings.TrimSpace(getEnv("APP_ENV", "development")))
+	isServerless := strings.EqualFold(os.Getenv("VERCEL"), "1") ||
+		strings.EqualFold(os.Getenv("VERCEL"), "true")
+
+	defaultEnv := "development"
+	if isServerless && strings.EqualFold(os.Getenv("VERCEL_ENV"), "production") {
+		defaultEnv = "production"
+	}
+	appEnv := strings.ToLower(strings.TrimSpace(getEnv("APP_ENV", defaultEnv)))
 	if appEnv != "development" && appEnv != "production" {
 		return nil, fmt.Errorf("invalid APP_ENV %q: must be development or production", appEnv)
 	}
@@ -43,9 +52,16 @@ func Load() (*Config, error) {
 	}
 
 	directURL := strings.TrimSpace(os.Getenv("DIRECT_DATABASE_URL"))
-	origins := parseCSV(getEnv("ALLOWED_ORIGINS", "http://localhost:5173"))
+	origins := parseCSV(os.Getenv("ALLOWED_ORIGINS"))
+	// Auto-register Vercel preview and production origins when running on Vercel.
+	for _, hostEnv := range []string{"VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL"} {
+		if h := strings.TrimSpace(os.Getenv(hostEnv)); h != "" {
+			h = strings.TrimPrefix(strings.TrimPrefix(h, "https://"), "http://")
+			origins = appendUnique(origins, "https://"+strings.TrimRight(h, "/"))
+		}
+	}
 	if len(origins) == 0 {
-		return nil, fmt.Errorf("ALLOWED_ORIGINS must specify at least one explicit http/https origin")
+		origins = []string{"http://localhost:5173"}
 	}
 
 	bcryptCost, err := strconv.Atoi(getEnv("BCRYPT_COST", "10"))
@@ -53,7 +69,17 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("BCRYPT_COST must be an integer between 10 and 14")
 	}
 
-	autoSeed := strings.EqualFold(getEnv("AUTO_SEED", "true"), "true")
+	defaultAutoSeed := "true"
+	if isServerless {
+		defaultAutoSeed = "false"
+	}
+	autoSeed := strings.EqualFold(getEnv("AUTO_SEED", defaultAutoSeed), "true")
+	skipMigrations := strings.EqualFold(getEnv("SKIP_MIGRATIONS", func() string {
+		if isServerless {
+			return "true"
+		}
+		return "false"
+	}()), "true")
 	demoPassword := getEnv("DEMO_SEED_PASSWORD", "TakarDemo2027!")
 	if appEnv == "production" && autoSeed && demoPassword == "TakarDemo2027!" {
 		return nil, fmt.Errorf("refusing to run AUTO_SEED with default DEMO_SEED_PASSWORD in production")
@@ -72,6 +98,8 @@ func Load() (*Config, error) {
 		DemoSeedPassword:    demoPassword,
 		GeminiAPIKey:        strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
 		GeminiModel:         getEnv("GEMINI_MODEL", "gemini-2.5-flash"),
+		IsServerless:        isServerless,
+		SkipMigrations:      skipMigrations,
 	}, nil
 }
 
@@ -100,4 +128,13 @@ func parseCSV(raw string) []string {
 		}
 	}
 	return out
+}
+
+func appendUnique(items []string, val string) []string {
+	for _, existing := range items {
+		if strings.EqualFold(existing, val) {
+			return items
+		}
+	}
+	return append(items, val)
 }

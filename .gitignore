@@ -22,7 +22,8 @@ frontend/.vite/
 npm-debug.log*
 pnpm-debug.log*
 
-# IDE & OS
+# IDE, Vercel & OS
+.vercel
 .vscode/
 .idea/
 .DS_Store

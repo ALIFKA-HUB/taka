@@ -123,3 +123,31 @@ func ConnectAndMigrate(ctx context.Context, pooledURL, directURL string) (*Conne
 
 	return &Connections{SQLDB: sqlDB, GORM: gormDB}, nil
 }
+
+// ConnectPoolOnly opens a lightweight Neon-ready pool without running DDL migrations
+// on every serverless cold start.
+func ConnectPoolOnly(ctx context.Context, pooledURL string) (*Connections, error) {
+	sqlDB, err := openSimplePGX(pooledURL, 5, 1)
+	if err != nil {
+		return nil, fmt.Errorf("open serverless db: %w", err)
+	}
+	if err := pingWithRetry(ctx, sqlDB, 4); err != nil {
+		_ = sqlDB.Close()
+		return nil, fmt.Errorf("serverless db unreachable: %w", err)
+	}
+
+	gormDB, err := gorm.Open(postgres.New(postgres.Config{
+		Conn:                 sqlDB,
+		PreferSimpleProtocol: true,
+	}), &gorm.Config{
+		PrepareStmt:            false,
+		SkipDefaultTransaction: true,
+		Logger:                 logger.Default.LogMode(logger.Silent),
+	})
+	if err != nil {
+		_ = sqlDB.Close()
+		return nil, fmt.Errorf("init gorm: %w", err)
+	}
+
+	return &Connections{SQLDB: sqlDB, GORM: gormDB}, nil
+}

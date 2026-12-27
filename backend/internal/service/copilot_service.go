@@ -549,7 +549,7 @@ func buildOwnerFallback(
 			}
 			shocksParam := fmt.Sprintf("%d:25", top.IngredientID)
 			return &dto.CopilotResponse{
-				Answer: fmt.Sprintf("%s adalah bahan paling sensitif di katalog Anda dengan gerusan laba -%s untuk setiap kenaikan harga +10%%.", top.IngredientName, formatIDRInt(top.MarginErosionIDR)),
+				Answer:  fmt.Sprintf("%s adalah bahan paling sensitif di katalog Anda dengan gerusan laba -%s untuk setiap kenaikan harga +10%%.", top.IngredientName, formatIDRInt(top.MarginErosionIDR)),
 				Bullets: bullets,
 				Mood:    "alert",
 				Source:  "local_analytics",
@@ -588,7 +588,7 @@ func buildOwnerFallback(
 			bullets = append(bullets, "Margin sudah di atas target — menu ini cocok dipakai sebagai penyeimbang paket bundling menu promo.")
 		}
 		return &dto.CopilotResponse{
-			Answer: fmt.Sprintf("%s berstatus %s dengan margin %.2f%% dan HPP riil %s.", matchedRec.Name, matchedRec.MarginStatus, matchedRec.MarginPct, formatIDRInt(matchedRec.HPPTotalIDR)),
+			Answer:  fmt.Sprintf("%s berstatus %s dengan margin %.2f%% dan HPP riil %s.", matchedRec.Name, matchedRec.MarginStatus, matchedRec.MarginPct, formatIDRInt(matchedRec.HPPTotalIDR)),
 			Bullets: bullets,
 			Mood:    mood,
 			Source:  "local_analytics",
@@ -654,7 +654,7 @@ func buildOwnerFallback(
 	}
 
 	return &dto.CopilotResponse{
-		Answer: fmt.Sprintf("Dari %d menu aktif, %d menu berstatus Sehat dan %d menu berstatus Kritis/Rugi dengan rata-rata margin %.2f%%.", len(recipes), sehatCount, riskCount, avgMargin),
+		Answer:  fmt.Sprintf("Dari %d menu aktif, %d menu berstatus Sehat dan %d menu berstatus Kritis/Rugi dengan rata-rata margin %.2f%%.", len(recipes), sehatCount, riskCount, avgMargin),
 		Bullets: bullets,
 		Mood:    mood,
 		Source:  "local_analytics",
@@ -840,7 +840,7 @@ func buildStaffFallback(query string, staffRecipes []dto.StaffRecipeDTO) *dto.Co
 			bullets = append(bullets, "SOP: "+matched.KitchenNotes)
 		}
 		return &dto.CopilotResponse{
-			Answer: fmt.Sprintf("Berikut panduan timbangan %d porsi untuk %s (%d bahan baku).", batch, matched.RecipeName, len(matched.KitchenItems)),
+			Answer:  fmt.Sprintf("Berikut panduan timbangan %d porsi untuk %s (%d bahan baku).", batch, matched.RecipeName, len(matched.KitchenItems)),
 			Bullets: bullets,
 			Mood:    "happy",
 			Source:  "local_analytics",
