@@ -1,0 +1,18 @@
+# Peta Bukti Keamanan Aplikasi — TakarMargin
+
+Dokumen ini merangkum seluruh kontrol keamanan pada TakarMargin beserta lokasi file implementasi dan cara verifikasi cepat oleh dewan juri Traspac Competition 2027.
+
+| Fitur Keamanan | File Implementasi | Cara Verifikasi Cepat (< 30 detik/item) |
+|---|---|---|
+| **Session Token 32-byte CSPRNG + SHA-256 DB Hash** | `backend/internal/service/auth_service.go`, `backend/internal/repository/auth_repo.go` | Login via DevTools -> salin nilai cookie `takarmargin_sid`, jalankan `SELECT token_hash FROM sessions;` -> tersimpan sebagai 64 hex yang berbeda dari cookie mentah. |
+| **Cookie `HttpOnly`, `SameSite=Lax`, `Secure` Otomatis** | `backend/internal/handler/auth_handler.go` | `curl -i -X POST http://localhost:8080/api/v1/auth/login ...` -> cek `Set-Cookie` memuat `HttpOnly; SameSite=Lax; Path=/`; set `APP_ENV=production` -> flag `Secure` aktif. |
+| **Anti-Session Fixation, Idle Timeout & Logout Bersih** | `backend/internal/service/auth_service.go`, `backend/internal/handler/auth_handler.go` | Kirim login sambil membawa cookie lama -> baris sesi lama dihapus & cookie baru terbit; panggil `POST /api/v1/auth/logout` lalu `GET /api/v1/auth/me` -> `401 Unauthorized`. |
+| **Proteksi CSRF Berlapis (`Sec-Fetch-Site` + Origin Allowlist)** | `backend/internal/middleware/csrf.go` | `curl -i -X POST http://localhost:8080/api/v1/ingredients -H "Origin: https://evil.example" -H "Sec-Fetch-Site: cross-site"` -> `403 Forbidden`; header `Vary: Sec-Fetch-Site, Origin` hadir. |
+| **`bcrypt` Cost 10–14, Batas 72 Byte & Anti-Enumerasi** | `backend/internal/service/password.go` | Login dengan email acak vs email valid password salah -> sama-sama `401` dengan pesan JSON identik dan verifikasi dummy hash; password > 72 byte ditolak aman. |
+| **Rate Limiter Login per IP (Tanpa Redis)** | `backend/internal/middleware/ratelimit.go` | Kirim 7 kali `POST /api/v1/auth/login` cepat -> percobaan ke-6 dan ke-7 mengembalikan `429 Too Many Requests` beserta header `Retry-After`. |
+| **RBAC `OWNER` vs `STAFF` & Proyeksi Data Ketat** | `backend/internal/middleware/rbac.go`, `backend/internal/repository/recipe_repo.go`, `backend/internal/dto/recipe_dto.go` | Login sebagai `staff@takarmargin.id` -> `GET /api/v1/staff/recipes` (`200`, JSON 100% bebas `hpp`, `margin`, `current_price_idr`, `monthly_fixed_cost_idr`); akses `GET /api/v1/ingredients` -> `403 Forbidden`. |
+| **Anti-IDOR Lintas-Workspace (`404 Not Found`)** | `backend/internal/repository/*.go` | `workspace_id` selalu diambil dari session context di server, bukan payload/URL; setiap query menyaring `WHERE workspace_id = $1` dan mengembalikan `404` bila ID milik tenant lain. |
+| **Anti-SQL Injection pada Raw SQL & `jsonb_to_recordset`** | `backend/internal/repository/analytics_repo.go` | Seluruh parameter menggunakan placeholder posisional `$1, $2` + validasi tipe ketat di DTO sebelum menyentuh DB. |
+| **Validasi Ketat & Sanitasi Error PostgreSQL** | `backend/internal/handler/bind.go` | Kirim field asing (`{"name":"Tes","workspace_id":99}`) -> ditolak `400` (`DisallowUnknownFields`); duplikasi nama unik -> `409 Conflict` tanpa membocorkan nama constraint/SQL. |
+| **CORS Ketat & Security Headers** | `backend/internal/middleware/cors.go`, `backend/internal/middleware/security.go` | `curl -i http://localhost:8080/api/v1/health -H "Origin: https://evil.example"` -> tanpa header `Access-Control-Allow-Origin`; header `nosniff`, `DENY`, `no-referrer`, `CSP`, `no-store` hadir. |
+| **Zero Secrets di Git History** | `.gitignore`, `backend/.env.example`, `frontend/.env.example` | Jalankan `git ls-files` -> `.env` tidak terlacak; hanya `.env.example` berisi placeholder fiktif yang ada di repositori. |

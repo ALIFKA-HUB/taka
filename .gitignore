@@ -1,0 +1,29 @@
+# Secrets & env lokal (HANYA .env.example yang boleh masuk Git)
+.env
+.env.*
+!.env.example
+.neon
+*.pem
+*.key
+gitleaks-report.json
+
+# Go
+backend/bin/
+backend/tmp/
+*.exe
+*.out
+*.test
+coverage.txt
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+pnpm-debug.log*
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

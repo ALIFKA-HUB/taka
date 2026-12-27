@@ -1,0 +1,25 @@
+# docker-compose.yml — PostgreSQL 16 lokal (Opsi A untuk evaluasi juri tanpa akun cloud)
+services:
+  postgres:
+    image: postgres:16-bookworm
+    container_name: takarmargin-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-takarmargin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-takarmargin_dev_local}
+      POSTGRES_DB: ${POSTGRES_DB:-takarmargin}
+    ports:
+      # Bind ke loopback saja agar port DB lokal tidak terekspos ke jaringan publik.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - takarmargin_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h localhost wajib agar tidak lolos terlalu dini lewat Unix socket saat initdb.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  takarmargin_pgdata:

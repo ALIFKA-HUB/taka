@@ -1,0 +1,400 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Botanical Bento Design Tokens */
+:root {
+  /* Core taste variables */
+  --taste-ground: #e9ebe9;
+  --taste-well: #f5f6f5;
+  --taste-surface: #fdfdfc;
+  --taste-ink: #131a15;
+  --taste-ink-soft: #646d67;
+  --taste-line: #e3e7e4;
+  --taste-accent: #1d7347;
+  --taste-accent-deep: #0d3521;
+  --taste-accent-soft: #e2ece5;
+  --taste-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --taste-radius: 20px;
+  --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Semantic roles (Light default) */
+  --background: var(--taste-ground);
+  --muted: var(--taste-well);
+  --card: var(--taste-surface);
+  --foreground: var(--taste-ink);
+  --muted-foreground: var(--taste-ink-soft);
+  --border: var(--taste-line);
+
+  /* Forest green ramp & neutrals */
+  --fy-950: #0d3521;
+  --fy-800: #165736;
+  --fy-700: #1d7347;
+  --fy-600: #43865f;
+  --fy-400: #7daa8d;
+  --fy-100: #e2ece5;
+  --fy-deep: #071d12;
+  --fy-faint: #6c756f;
+  --fy-hatch: #8d9a92;
+  --fy-mark-bg: #cdeedb;
+
+  /* Status tokens */
+  --fy-amber: #b06d0a;
+  --fy-amber-bg: #fdf3e2;
+  --fy-rose: #c23b3b;
+  --fy-rose-bg: #fdeceb;
+  --fy-stop: #d63a3a;
+
+  /* Adaptive ink & stroke aliases */
+  --fy-accent-ink: #165736;
+  --fy-outline-stroke: #0d3521;
+  --fy-on-dark: #f1f8f3;
+  --fy-on-dark-soft: #b9e6cb;
+  --fy-on-swirl-soft: #b9d4c3;
+
+  /* Shadows */
+  --shadow-card: 0 1px 2px rgb(19 26 21 / 0.04), 0 8px 24px -12px rgb(19 26 21 / 0.1);
+  --shadow-overlay: 0 0 0 1px var(--border), 0 16px 36px -14px rgb(19 26 21 / 0.24);
+  --shadow-hero: 0 14px 30px -16px rgb(13 53 33 / 0.7);
+  --shadow-swirl: 0 1px 2px rgb(19 26 21 / 0.06), 0 12px 28px -14px rgb(7 29 18 / 0.45);
+}
+
+.dark {
+  --taste-ground: #0a0e0b;
+  --taste-well: #111712;
+  --taste-surface: #172019;
+  --taste-ink: #e7eee9;
+  --taste-ink-soft: #9ba69f;
+  --taste-line: #243029;
+  --taste-accent-soft: #1c3224;
+
+  --background: #0a0e0b;
+  --muted: #111712;
+  --card: #172019;
+  --foreground: #e7eee9;
+  --muted-foreground: #9ba69f;
+  --border: #243029;
+
+  --fy-faint: #8d9891;
+  --fy-hatch: #5f6d65;
+  --fy-100: #1c3224;
+  --fy-mark-bg: #1e4630;
+  --fy-amber: #f0b45a;
+  --fy-amber-bg: rgb(240 180 90 / 0.12);
+  --fy-rose: #f39191;
+  --fy-rose-bg: rgb(243 145 145 / 0.12);
+
+  --fy-accent-ink: #7daa8d;
+  --fy-outline-stroke: rgb(125 170 141 / 0.52);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 30px -16px rgb(0 0 0 / 0.7);
+  --shadow-overlay: 0 0 0 1px var(--border), 0 18px 40px -14px rgb(0 0 0 / 0.72);
+  --shadow-hero: 0 14px 30px -16px rgb(0 0 0 / 0.75);
+  --shadow-swirl: 0 1px 2px rgb(0 0 0 / 0.35), 0 14px 30px -16px rgb(0 0 0 / 0.75);
+}
+
+@theme inline {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-heading: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+body {
+  font-family: var(--taste-sans);
+  background-color: var(--background);
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+  transition:
+    background-color 220ms var(--taste-ease),
+    color 220ms var(--taste-ease);
+}
+
+::selection {
+  background-color: var(--fy-mark-bg);
+  color: var(--foreground);
+}
+
+h1,
+h2,
+h3,
+.font-heading {
+  font-family: var(--taste-sans);
+}
+
+/* Uniform digit widths across tables, KPIs, and live simulator readouts */
+.num-tabular,
+.font-num {
+  font-family: var(--taste-sans);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings:
+    'lnum' 1,
+    'tnum' 1;
+}
+
+/* Signature Surface 1: Standard borderless bento card */
+.fy-card {
+  border-radius: var(--taste-radius);
+  background-color: var(--card);
+  box-shadow: var(--shadow-card);
+}
+
+.fy-card-lift {
+  transition: transform 450ms var(--taste-ease);
+}
+
+.fy-card-lift:hover {
+  transform: translateY(-4px);
+}
+
+/* Signature Surface 2: 135deg diagonal dark green hero gradient with corner glow */
+.fy-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--taste-radius);
+  color: var(--fy-on-dark);
+  background: linear-gradient(135deg, #165736 0%, #0d3521 100%);
+  box-shadow: var(--shadow-hero);
+}
+
+.fy-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(90% 80% at 100% 100%, rgb(125 170 141 / 0.28), transparent 60%);
+}
+
+/* Signature Surface 3: #071d12 dark accent card with concentric radial rings */
+.fy-swirl {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--taste-radius);
+  color: #eef6f1;
+  background-color: var(--fy-deep);
+  box-shadow: var(--shadow-swirl);
+}
+
+.fy-swirl::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    repeating-radial-gradient(
+      circle at 78% 70%,
+      transparent 0 14px,
+      rgb(125 170 141 / 0.22) 15px 16px
+    ),
+    radial-gradient(70% 60% at 85% 85%, #1d7347, transparent 70%),
+    radial-gradient(60% 50% at 10% 0%, #0d3521, transparent 70%);
+}
+
+/* Signature Texture: -45deg 8px diagonal hatch for planned/remaining capacity */
+.fy-hatch {
+  background: repeating-linear-gradient(-45deg, var(--fy-hatch) 0 2.4px, transparent 2.4px 8px);
+  box-shadow: inset 0 0 0 1.5px rgb(141 154 146 / 0.35);
+}
+
+.dark .fy-hatch {
+  box-shadow: inset 0 0 0 1.5px rgb(95 109 101 / 0.45);
+}
+
+/* Interactive Controls: Primary vertical forest gradient pill */
+.fy-btn-primary {
+  color: #f2f8f4;
+  background: linear-gradient(180deg, #1d7347, #0d3521);
+}
+
+.fy-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #43865f, #165736);
+}
+
+/* Interactive Controls: Outlined pine-stroke pill */
+.fy-btn-outline {
+  color: var(--foreground);
+  background-color: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--fy-outline-stroke);
+}
+
+.fy-btn-outline:hover:not(:disabled) {
+  background-color: var(--fy-100);
+}
+
+/* Focus rings matching DESIGN.md double halo & inset rules */
+.fy-focus-ring:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 5px #43865f;
+}
+
+.fy-btn-outline.fy-focus-ring:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1.5px var(--fy-outline-stroke),
+    0 0 0 3px var(--card),
+    0 0 0 5px #43865f;
+}
+
+.fy-focus-inset:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #43865f;
+}
+
+/* Rotating circular 45-degree arrow button inside KPI cards */
+.fy-arrow-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    transform 300ms var(--taste-ease),
+    background-color 300ms var(--taste-ease),
+    color 300ms var(--taste-ease);
+}
+
+.fy-arrow-btn.on-hero {
+  background-color: #f1f8f3;
+  color: #0d3521;
+}
+
+.fy-arrow-btn.on-hero:hover {
+  background-color: #7daa8d;
+  transform: rotate(45deg);
+}
+
+.fy-arrow-btn.on-hero:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px #0d3521,
+    0 0 0 5px #f1f8f3;
+}
+
+.fy-arrow-btn.on-light {
+  background-color: transparent;
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.fy-arrow-btn.on-light:hover {
+  background-color: var(--foreground);
+  color: var(--card);
+  transform: rotate(45deg);
+}
+
+.fy-arrow-btn.on-light:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1.5px currentColor,
+    0 0 0 3px var(--card),
+    0 0 0 5px #43865f;
+}
+
+/* Search highlight mark */
+.fy-mark {
+  background-color: var(--fy-mark-bg);
+  color: var(--foreground);
+  border-radius: 4px;
+  padding: 0 2px;
+}
+
+/* Accessible range slider calibrated to forest palette */
+input[type='range'].takar-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 7px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--slider-color, #1d7347) 0%,
+    var(--slider-color, #1d7347) var(--slider-pct, 16.67%),
+    var(--border) var(--slider-pct, 16.67%),
+    var(--border) 100%
+  );
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+
+input[type='range'].takar-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: var(--card);
+  border: 2.5px solid var(--slider-color, #1d7347);
+  box-shadow: 0 2px 6px rgb(19 26 21 / 0.22);
+  transition:
+    transform 160ms var(--taste-ease),
+    box-shadow 160ms var(--taste-ease);
+}
+
+input[type='range'].takar-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 5px rgb(67 134 95 / 0.2);
+}
+
+input[type='range'].takar-slider:active::-webkit-slider-thumb {
+  transform: scale(0.96);
+}
+
+input[type='range'].takar-slider:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 5px #43865f;
+}
+
+/* Compositor-only botanical shimmer for loading skeletons (uses transform, no background-position paint) */
+@keyframes fy-shimmer-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.fy-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--border);
+}
+
+.fy-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgb(253 253 252 / 0.55) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: fy-shimmer-sweep 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.dark .fy-skeleton::after {
+  background: linear-gradient(90deg, transparent 0%, rgb(125 170 141 / 0.14) 50%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  .fy-card-lift,
+  .fy-arrow-btn,
+  input[type='range'].takar-slider,
+  input[type='range'].takar-slider::-webkit-slider-thumb {
+    transition: none !important;
+  }
+  .fy-skeleton::after {
+    animation: none !important;
+    display: none;
+  }
+  .fy-card-lift:hover,
+  .fy-arrow-btn:hover {
+    transform: none !important;
+  }
+}
