@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ArrowUpRight, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { TakaLogoMark, TakaMascot, type TakaMood } from '@/components/brand/taka-mascot';
 import { MarginStatusBadge } from '@/components/ui/margin-status-badge';
 import { formatDeltaPP, formatIDR, formatPct, formatSignedIDR } from '@/lib/format';
@@ -27,9 +27,9 @@ function classifyMargin(pct: number): MarginStatus {
 }
 
 function sliderColorFor(pct: number): string {
-  if (pct >= 50) return 'var(--fy-rose)';
-  if (pct >= 20) return 'var(--fy-amber)';
-  return 'var(--fy-700)';
+  if (pct >= 50) return 'var(--lp-danger)';
+  if (pct >= 20) return 'var(--lp-amber)';
+  return 'var(--lp-primary)';
 }
 
 export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPreviewProps) {
@@ -92,298 +92,301 @@ export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPrevi
   const cabaiTrackPct = `${(cabaiShock / 100) * 100}%`;
 
   return (
-    <div className="rounded-[26px] bg-gradient-to-br from-[#e2ece5] via-[#eef3ef] to-[#d9e7dd] dark:from-[#13261b] dark:via-[#111b15] dark:to-[#0f2217] p-3 sm:p-5 md:p-7 shadow-[var(--shadow-card)]">
-      {/* Elevated Taka Application Frame */}
-      <div className="rounded-[20px] bg-[var(--muted)] p-3 sm:p-4 shadow-[var(--shadow-overlay)]">
-        {/* Mini Window Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-[var(--card)] px-4 py-2.5 shadow-[var(--shadow-card)]">
-          <div className="flex items-center gap-2.5">
-            <TakaLogoMark size={24} />
-            <span className="text-[14px] font-semibold tracking-[-0.02em] text-[var(--foreground)]">
-              Taka Simulator
-            </span>
-            <span className="hidden sm:inline-flex items-center rounded-[6px] bg-[var(--fy-100)] px-2 py-0.5 text-[11px] font-medium text-[var(--fy-accent-ink)]">
-              Interaktif Langsung
-            </span>
+    <div className="rounded-[26px] bg-[var(--lp-bg)] p-3 sm:p-5 shadow-[var(--lp-shadow-elevated)]">
+      {/* Window Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-[var(--lp-subtle)] px-4 py-3 shadow-[inset_0_0_0_1px_var(--lp-border)]">
+        <div className="flex items-center gap-2.5">
+          <TakaLogoMark size={24} />
+          <span className="text-[14px] font-bold tracking-[-0.02em] text-[var(--lp-fg)]">
+            Taka Price-Shock Workbench
+          </span>
+          <span className="hidden sm:inline-flex items-center rounded-full bg-[var(--lp-mint-soft)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#05663a] dark:text-[#7bd93a]">
+            INTERAKTIF
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setAyamShock(0);
+              setCabaiShock(0);
+            }}
+            className="rounded-full px-3 py-1.5 text-[12px] font-semibold text-[var(--lp-fg-soft)] hover:bg-[var(--lp-muted)] hover:text-[var(--lp-fg)] transition-colors cursor-pointer fy-focus-ring"
+          >
+            Normal
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAyamShock(25);
+              setCabaiShock(40);
+            }}
+            className="rounded-full bg-[var(--lp-mint-soft)] px-3 py-1.5 text-[12px] font-semibold text-[#05663a] dark:text-[#7bd93a] hover:brightness-95 transition-[filter] cursor-pointer fy-focus-ring"
+          >
+            Ayam +25% · Cabai +40%
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAyamShock(45);
+              setCabaiShock(85);
+            }}
+            className="rounded-full bg-[var(--lp-danger-soft)] px-3 py-1.5 text-[12px] font-semibold text-[var(--lp-danger)] hover:brightness-95 transition-[filter] cursor-pointer fy-focus-ring"
+          >
+            Ekstrem Lebaran
+          </button>
+        </div>
+      </div>
+
+      {/* Interactive Split: Left Sliders + Right Dot-Grid Economics Stage */}
+      <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left: Interactive Shock Sliders */}
+        <div className="lg:col-span-5 rounded-[20px] bg-[var(--lp-subtle)] p-5 shadow-[inset_0_0_0_1px_var(--lp-border)] flex flex-col justify-between gap-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-[#08a35b] text-white">
+                  <SlidersHorizontal className="h-4 w-4" />
+                </span>
+                <h3 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--lp-fg)]">
+                  Geser Lonjakan Pasar
+                </h3>
+              </div>
+              {(ayamShock > 0 || cabaiShock > 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAyamShock(0);
+                    setCabaiShock(0);
+                  }}
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--lp-fg-soft)] hover:text-[var(--lp-fg)] transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Reset
+                </button>
+              )}
+            </div>
+            <p className="mt-2 text-[13.5px] leading-[1.55] text-[var(--lp-fg-soft)]">
+              Geser persentase kenaikan dua bahan dominan untuk melihat konversi susut AP → EP dan
+              rekomendasi harga jual instan.
+            </p>
+
+            <div className="mt-6 space-y-6">
+              {/* Slider 1: Dada Ayam Fillet */}
+              <div>
+                <div className="flex items-baseline justify-between gap-2 mb-2">
+                  <div>
+                    <label
+                      htmlFor="landing-shock-ayam"
+                      className="text-[14px] font-semibold text-[var(--lp-fg)]"
+                    >
+                      Dada Ayam Fillet
+                    </label>
+                    <span className="ml-2 font-mono text-[11px] text-[var(--lp-fg-faint)]">
+                      YIELD 80% · 120g EP
+                    </span>
+                  </div>
+                  <span
+                    className="font-mono text-[14px] font-medium num-tabular"
+                    style={{ color: sliderColorFor(ayamShock) }}
+                  >
+                    +{ayamShock}%
+                  </span>
+                </div>
+                <input
+                  id="landing-shock-ayam"
+                  type="range"
+                  min={0}
+                  max={60}
+                  step={5}
+                  value={ayamShock}
+                  onChange={e => setAyamShock(Number(e.target.value))}
+                  style={
+                    {
+                      '--slider-pct': ayamTrackPct,
+                      '--slider-color': sliderColorFor(ayamShock),
+                    } as React.CSSProperties
+                  }
+                  className="takar-slider w-full"
+                />
+                <div className="mt-1.5 flex justify-between font-mono text-[11px] text-[var(--lp-fg-faint)] num-tabular">
+                  <span>Rp 42.000/kg</span>
+                  <span>Simulasi: {formatIDR(Math.round(42000 * (1 + ayamShock / 100)))}/kg</span>
+                </div>
+              </div>
+
+              {/* Slider 2: Cabai Rawit Merah */}
+              <div>
+                <div className="flex items-baseline justify-between gap-2 mb-2">
+                  <div>
+                    <label
+                      htmlFor="landing-shock-cabai"
+                      className="text-[14px] font-semibold text-[var(--lp-fg)]"
+                    >
+                      Cabai Rawit Merah
+                    </label>
+                    <span className="ml-2 font-mono text-[11px] text-[var(--lp-fg-faint)]">
+                      YIELD 85% · 25g EP
+                    </span>
+                  </div>
+                  <span
+                    className="font-mono text-[14px] font-medium num-tabular"
+                    style={{ color: sliderColorFor(cabaiShock) }}
+                  >
+                    +{cabaiShock}%
+                  </span>
+                </div>
+                <input
+                  id="landing-shock-cabai"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={cabaiShock}
+                  onChange={e => setCabaiShock(Number(e.target.value))}
+                  style={
+                    {
+                      '--slider-pct': cabaiTrackPct,
+                      '--slider-color': sliderColorFor(cabaiShock),
+                    } as React.CSSProperties
+                  }
+                  className="takar-slider w-full"
+                />
+                <div className="mt-1.5 flex justify-between font-mono text-[11px] text-[var(--lp-fg-faint)] num-tabular">
+                  <span>Rp 60.000/kg</span>
+                  <span>Simulasi: {formatIDR(Math.round(60000 * (1 + cabaiShock / 100)))}/kg</span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setAyamShock(0);
-                setCabaiShock(0);
-              }}
-              className="rounded-full px-3 py-1 text-[11.5px] font-medium text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] transition-colors cursor-pointer fy-focus-ring"
-            >
-              Normal
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAyamShock(25);
-                setCabaiShock(40);
-              }}
-              className="rounded-full bg-[var(--fy-100)] px-3 py-1 text-[11.5px] font-medium text-[var(--fy-accent-ink)] hover:brightness-95 transition-[filter] cursor-pointer fy-focus-ring"
-            >
-              Ayam +25% · Cabai +40%
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAyamShock(45);
-                setCabaiShock(85);
-              }}
-              className="rounded-full bg-[var(--fy-rose-bg)] px-3 py-1 text-[11.5px] font-medium text-[var(--fy-rose)] hover:brightness-95 transition-[filter] cursor-pointer fy-focus-ring"
-            >
-              Ekstrem Lebaran
-            </button>
+          <div className="rounded-[12px] bg-[var(--lp-bg)] px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--lp-border)] flex items-center justify-between gap-2">
+            <span className="font-mono text-[11.5px] text-[var(--lp-fg-faint)]">
+              HARGA KATALOG SAAT INI
+            </span>
+            <span className="font-mono text-[13px] font-medium text-[var(--lp-fg)] num-tabular">
+              {formatIDR(MENU_SELLING_PRICE)} / porsi
+            </span>
           </div>
         </div>
 
-        {/* Workspace Split: Sliders on Left, Live Economics + Taka Copilot on Right */}
-        <div className="mt-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-          {/* Left: Interactive Shock Sliders */}
-          <div className="lg:col-span-5 fy-card p-5 flex flex-col justify-between gap-5">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="h-4 w-4 text-[var(--fy-accent-ink)]" />
-                  <h3 className="text-[15.5px] font-medium tracking-[-0.02em] text-[var(--foreground)]">
-                    Geser Lonjakan Pasar
-                  </h3>
-                </div>
-                {(ayamShock > 0 || cabaiShock > 0) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAyamShock(0);
-                      setCabaiShock(0);
-                    }}
-                    className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reset
-                  </button>
-                )}
+        {/* Right: Dot-Grid Economics Stage + Lime Bar Copilot Verdict */}
+        <div className="lg:col-span-7 flex flex-col gap-4">
+          <div className="rounded-[20px] bg-[var(--lp-subtle)] lp-dot-grid-sm p-5 shadow-[inset_0_0_0_1px_var(--lp-border)]">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--lp-fg-faint)]">
+                  SAMPEL MENU KATALOG · TARGET 30%
+                </p>
+                <h4 className="mt-1 text-[20px] font-bold tracking-[-0.02em] text-[var(--lp-fg)]">
+                  Nasi Ayam Geprek Sambal Rawit
+                </h4>
               </div>
-              <p className="mt-1 text-[13px] text-[var(--muted-foreground)]">
-                Uji langsung bagaimana kenaikan bahan baku menekan HPP dan margin per porsi.
-              </p>
+              <MarginStatusBadge status={calc.status} />
+            </div>
 
-              <div className="mt-5 space-y-5">
-                {/* Slider 1: Dada Ayam Fillet */}
-                <div>
-                  <div className="flex items-baseline justify-between gap-2 mb-2">
-                    <div>
-                      <label
-                        htmlFor="landing-shock-ayam"
-                        className="text-[13.5px] font-medium text-[var(--foreground)]"
-                      >
-                        Dada Ayam Fillet
-                      </label>
-                      <span className="ml-2 text-[11.5px] text-[var(--fy-faint)]">
-                        Yield 80% · 120g EP
-                      </span>
-                    </div>
-                    <span
-                      className="text-[14px] font-semibold num-tabular"
-                      style={{ color: sliderColorFor(ayamShock) }}
-                    >
-                      +{ayamShock}%
-                    </span>
-                  </div>
-                  <input
-                    id="landing-shock-ayam"
-                    type="range"
-                    min={0}
-                    max={60}
-                    step={5}
-                    value={ayamShock}
-                    onChange={e => setAyamShock(Number(e.target.value))}
-                    style={
-                      {
-                        '--slider-pct': ayamTrackPct,
-                        '--slider-color': sliderColorFor(ayamShock),
-                      } as React.CSSProperties
-                    }
-                    className="takar-slider w-full"
-                  />
-                  <div className="mt-1.5 flex justify-between text-[11.5px] text-[var(--fy-faint)] num-tabular">
-                    <span>Rp 42.000/kg</span>
-                    <span>Simulasi: {formatIDR(Math.round(42000 * (1 + ayamShock / 100)))}/kg</span>
-                  </div>
-                </div>
+            {/* 3 KPI Stat Cards matching Tallywise application aesthetic */}
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-[14px] bg-[var(--lp-bg)] p-3.5 shadow-[inset_0_0_0_1px_var(--lp-border)]">
+                <p className="font-mono text-[10.5px] uppercase text-[var(--lp-fg-faint)]">
+                  HPP RIIL / PORSI
+                </p>
+                <p className="mt-1.5 text-[22px] font-extrabold tracking-[-0.035em] text-[var(--lp-fg)] num-tabular">
+                  {formatIDR(calc.simHPP)}
+                </p>
+                <p className="mt-1 font-mono text-[11px] text-[var(--lp-danger)] num-tabular">
+                  {calc.deltaHPP === 0 ? 'Sesuai baseline' : formatSignedIDR(calc.deltaHPP)}
+                </p>
+              </div>
 
-                {/* Slider 2: Cabai Rawit Merah */}
-                <div>
-                  <div className="flex items-baseline justify-between gap-2 mb-2">
-                    <div>
-                      <label
-                        htmlFor="landing-shock-cabai"
-                        className="text-[13.5px] font-medium text-[var(--foreground)]"
-                      >
-                        Cabai Rawit Merah
-                      </label>
-                      <span className="ml-2 text-[11.5px] text-[var(--fy-faint)]">
-                        Yield 85% · 25g EP
-                      </span>
-                    </div>
-                    <span
-                      className="text-[14px] font-semibold num-tabular"
-                      style={{ color: sliderColorFor(cabaiShock) }}
-                    >
-                      +{cabaiShock}%
-                    </span>
-                  </div>
-                  <input
-                    id="landing-shock-cabai"
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={cabaiShock}
-                    onChange={e => setCabaiShock(Number(e.target.value))}
-                    style={
-                      {
-                        '--slider-pct': cabaiTrackPct,
-                        '--slider-color': sliderColorFor(cabaiShock),
-                      } as React.CSSProperties
-                    }
-                    className="takar-slider w-full"
-                  />
-                  <div className="mt-1.5 flex justify-between text-[11.5px] text-[var(--fy-faint)] num-tabular">
-                    <span>Rp 60.000/kg</span>
-                    <span>
-                      Simulasi: {formatIDR(Math.round(60000 * (1 + cabaiShock / 100)))}/kg
-                    </span>
-                  </div>
-                </div>
+              <div className="rounded-[14px] bg-[var(--lp-bg)] p-3.5 shadow-[inset_0_0_0_1px_var(--lp-border)]">
+                <p className="font-mono text-[10.5px] uppercase text-[var(--lp-fg-faint)]">
+                  MARGIN BERSIH
+                </p>
+                <p
+                  className="mt-1.5 text-[22px] font-extrabold tracking-[-0.035em] num-tabular"
+                  style={{
+                    color:
+                      calc.status === 'SEHAT'
+                        ? 'var(--lp-primary)'
+                        : calc.status === 'WASPADA'
+                          ? 'var(--lp-amber)'
+                          : 'var(--lp-danger)',
+                  }}
+                >
+                  {formatPct(calc.simMarginPct)}
+                </p>
+                <p className="mt-1 font-mono text-[11px] text-[var(--lp-fg-faint)] num-tabular">
+                  {calc.deltaPP === 0 ? 'Target tercapai' : formatDeltaPP(calc.deltaPP)}
+                </p>
+              </div>
+
+              <div className="rounded-[14px] lp-dot-grid-emerald p-3.5 text-white">
+                <p className="font-mono text-[10.5px] uppercase text-white/80">
+                  OPSI A · CEILING RP500
+                </p>
+                <p className="mt-1.5 text-[22px] font-extrabold tracking-[-0.035em] text-white num-tabular">
+                  {formatIDR(calc.recommendedPrice)}
+                </p>
+                <p className="mt-1 font-mono text-[11px] font-medium text-[#c9f25b] num-tabular">
+                  {calc.priceIncrease > 0
+                    ? `+${formatIDR(calc.priceIncrease)} → ${formatPct(calc.recoveredMarginPct)}`
+                    : 'Harga jual optimal'}
+                </p>
               </div>
             </div>
 
-            <div className="rounded-[14px] bg-[var(--muted)] px-3.5 py-2.5 text-[12px] text-[var(--muted-foreground)] flex items-center justify-between gap-2 num-tabular">
-              <span>Harga jual katalog</span>
-              <span className="font-semibold text-[var(--foreground)]">
-                {formatIDR(MENU_SELLING_PRICE)} / porsi
-              </span>
+            {/* Composition Ratio Bar */}
+            <div className="mt-4">
+              <div className="flex justify-between font-mono text-[11px] text-[var(--lp-fg-soft)] mb-1.5 num-tabular">
+                <span>HPP ({formatPct((calc.simHPP / MENU_SELLING_PRICE) * 100)})</span>
+                <span>Laba Bersih ({formatIDR(calc.simMarginIDR)})</span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--lp-muted)] flex">
+                <div
+                  className="h-full rounded-l-full transition-[width,background-color] duration-200"
+                  style={{
+                    width: `${Math.min(100, Math.max(0, (calc.simHPP / MENU_SELLING_PRICE) * 100))}%`,
+                    backgroundColor:
+                      calc.status === 'SEHAT'
+                        ? '#08a35b'
+                        : calc.status === 'WASPADA'
+                          ? '#b06d0a'
+                          : '#ef4444',
+                  }}
+                />
+                <div className="h-full flex-1 bg-[#c9f25b]/70" />
+              </div>
             </div>
           </div>
 
-          {/* Right: Reactive Menu Economics & Taka Copilot Verdict */}
-          <div className="lg:col-span-7 flex flex-col gap-3.5">
-            {/* Live Metric Card */}
-            <div className="fy-card p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-[var(--fy-faint)]">
-                    Dampak Langsung Menu Sampel
-                  </p>
-                  <h4 className="mt-1 text-[18px] font-medium tracking-[-0.02em] text-[var(--foreground)]">
-                    Nasi Ayam Geprek Sambal Rawit
-                  </h4>
+          {/* Copilot Recommendation Card with Signature 3px Lime Bar + Rotating Arrow Pill CTA */}
+          <div className="rounded-[20px] bg-[var(--lp-bg)] p-4 sm:p-5 shadow-[var(--lp-shadow-card)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <TakaMascot mood={calc.mood} size={48} label="Reaksi Taka Copilot" />
+              <div className="min-w-0 border-l-[3px] border-[#c9f25b] pl-3.5">
+                <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase text-[#05663a] dark:text-[#7bd93a]">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>Saran Taka Copilot</span>
                 </div>
-                <MarginStatusBadge status={calc.status} />
-              </div>
-
-              {/* 3 KPI Strip */}
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-[14px] bg-[var(--muted)] p-3.5">
-                  <p className="text-[11.5px] text-[var(--muted-foreground)]">HPP Riil / Porsi</p>
-                  <p className="mt-1 text-[22px] font-semibold tracking-[-0.03em] text-[var(--foreground)] num-tabular">
-                    {formatIDR(calc.simHPP)}
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] text-[var(--fy-faint)] num-tabular">
-                    {calc.deltaHPP === 0
-                      ? 'Sesuai baseline'
-                      : `${formatSignedIDR(calc.deltaHPP)} dari awal`}
-                  </p>
-                </div>
-
-                <div className="rounded-[14px] bg-[var(--muted)] p-3.5">
-                  <p className="text-[11.5px] text-[var(--muted-foreground)]">Margin Bersih</p>
-                  <p
-                    className="mt-1 text-[22px] font-semibold tracking-[-0.03em] num-tabular"
-                    style={{
-                      color:
-                        calc.status === 'SEHAT'
-                          ? 'var(--fy-accent-ink)'
-                          : calc.status === 'WASPADA'
-                            ? 'var(--fy-amber)'
-                            : 'var(--fy-rose)',
-                    }}
-                  >
-                    {formatPct(calc.simMarginPct)}
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] text-[var(--fy-faint)] num-tabular">
-                    {calc.deltaPP === 0 ? 'Target 30,0% terpenuhi' : formatDeltaPP(calc.deltaPP)}
-                  </p>
-                </div>
-
-                <div className="rounded-[14px] bg-[var(--fy-100)] p-3.5">
-                  <p className="text-[11.5px] font-medium text-[var(--fy-accent-ink)]">
-                    Opsi A (Ceiling Rp500)
-                  </p>
-                  <p className="mt-1 text-[22px] font-semibold tracking-[-0.03em] text-[var(--fy-accent-ink)] num-tabular">
-                    {formatIDR(calc.recommendedPrice)}
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] text-[var(--fy-accent-ink)]/85 num-tabular">
-                    {calc.priceIncrease > 0
-                      ? `+${formatIDR(calc.priceIncrease)} → ${formatPct(calc.recoveredMarginPct)}`
-                      : 'Harga jual sudah optimal'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Margin Composition Bar */}
-              <div className="mt-4">
-                <div className="flex justify-between text-[11.5px] text-[var(--muted-foreground)] mb-1.5 num-tabular">
-                  <span>Komposisi HPP ({formatPct((calc.simHPP / MENU_SELLING_PRICE) * 100)})</span>
-                  <span>Laba ({formatIDR(calc.simMarginIDR)})</span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--muted)] flex">
-                  <div
-                    className="h-full rounded-l-full transition-[width,background-color] duration-200"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, (calc.simHPP / MENU_SELLING_PRICE) * 100))}%`,
-                      backgroundColor:
-                        calc.status === 'SEHAT'
-                          ? 'var(--fy-700)'
-                          : calc.status === 'WASPADA'
-                            ? 'var(--fy-amber)'
-                            : 'var(--fy-rose)',
-                    }}
-                  />
-                  <div className="h-full flex-1 fy-hatch" />
-                </div>
+                <p className="mt-1 text-[13.5px] leading-[1.55] text-[var(--lp-fg-soft)]">
+                  {calc.copilotTip}
+                </p>
               </div>
             </div>
 
-            {/* Live Taka Copilot Verdict Strip */}
-            <div className="fy-swirl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5 min-w-0">
-                <TakaMascot mood={calc.mood} size={50} onDark label="Reaksi Taka Copilot" />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#b9e6cb]">
-                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    <span>Saran Taka Copilot</span>
-                  </div>
-                  <p className="mt-1 text-[13.5px] leading-[1.45] text-[#eef6f1]">
-                    {calc.copilotTip}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={demoLoading}
-                onClick={onTryOwnerDemo}
-                className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#f1f8f3] px-4 py-2.5 text-[13px] font-semibold text-[#0d3521] hover:bg-[#e2ece5] transition-colors cursor-pointer disabled:opacity-60 fy-focus-ring"
-              >
-                <span>Buka Simulator Penuh</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={demoLoading}
+              onClick={onTryOwnerDemo}
+              className="lp-pill-primary shrink-0 cursor-pointer disabled:opacity-60 fy-focus-ring"
+            >
+              <span>Buka Simulator</span>
+              <span className="lp-pill-bubble bg-white/20 text-white">
+                <ArrowUpRight className="h-4 w-4" strokeWidth={2.2} />
+              </span>
+            </button>
           </div>
         </div>
       </div>
