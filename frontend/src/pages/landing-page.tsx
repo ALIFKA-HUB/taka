@@ -221,9 +221,7 @@ export function LandingPage() {
             className="flex items-center gap-2.5 rounded-xl py-1 fy-focus-ring"
             aria-label="Beranda Taka"
           >
-            <span className="grid h-8 w-8 place-items-center rounded-[9px] bg-[#08a35b] shadow-[0_8px_18px_-8px_rgb(8_163_91/0.7)]">
-              <TakaLogoMark size={20} onDark />
-            </span>
+            <TakaLogoMark size={34} />
             <span className="text-[19px] font-extrabold tracking-[-0.035em] text-[var(--lp-fg)]">
               Taka
             </span>
@@ -418,16 +416,16 @@ export function LandingPage() {
                 {/* Luminous Emerald-Lime Aura Halo behind pure 3D figurine */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-radial from-[#7bd93a]/28 via-[#08a35b]/16 to-transparent blur-2xl dark:from-[#19c46e]/22 dark:via-[#08a35b]/12"
+                  className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-radial from-[#7bd93a]/28 via-[#08a35b]/16 to-transparent blur-2xl dark:from-[#19c46e]/22 dark:via-[#08a35b]/12"
                 />
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute bottom-3 h-10 w-44 rounded-full bg-radial from-[#08a35b]/24 to-transparent blur-md dark:from-[#19c46e]/24"
+                  className="pointer-events-none absolute bottom-3 h-10 w-52 rounded-full bg-radial from-[#08a35b]/24 to-transparent blur-md dark:from-[#19c46e]/24"
                 />
                 <TakaMascot3D
                   mood="happy"
-                  size={268}
-                  width={296}
+                  size={308}
+                  width={336}
                   trackWindowPointer
                   label="Maskot 3D Taka interaktif. Klik untuk melihat trik animasi atau geser untuk memutar."
                 />
@@ -758,9 +756,7 @@ export function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12">
             <div className="md:col-span-5">
               <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-[9px] bg-[#08a35b]">
-                  <TakaLogoMark size={20} onDark />
-                </span>
+                <TakaLogoMark size={34} />
                 <span className="text-[19px] font-extrabold tracking-[-0.035em] text-[var(--lp-fg)]">
                   Taka
                 </span>

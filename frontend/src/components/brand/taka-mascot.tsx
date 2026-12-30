@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import takaAppIcon from '@/assets/brand/taka-app-icon.png';
 import takaAlertImg from '@/assets/mascot/taka-alert.jpg';
 import takaHappyImg from '@/assets/mascot/taka-happy.jpg';
 import takaPanicImg from '@/assets/mascot/taka-panic.jpg';
@@ -23,42 +24,27 @@ interface TakaLogoMarkProps {
 }
 
 /**
- * Minimal geometric-botanical emblem for Taka:
- * a rounded container framing a balanced seed-leaf scale.
+ * Soft Tactile Studio squircle app icon for Taka:
+ * centered deep-pine squircle housing the balanced seed-leaf mascot.
  */
 export function TakaLogoMark({ className, size = 34, onDark = false }: TakaLogoMarkProps) {
   return (
-    <svg
+    <img
+      src={takaAppIcon}
+      alt=""
+      aria-hidden="true"
       width={size}
       height={size}
-      viewBox="0 0 36 36"
-      fill="none"
-      aria-hidden="true"
+      draggable={false}
+      style={{ width: size, height: size }}
       className={cn(
-        'shrink-0',
-        onDark ? 'text-[#eef6f1]' : 'text-[#1d7347] dark:text-[#7daa8d]',
+        'shrink-0 select-none rounded-[22%] object-contain',
+        onDark
+          ? 'ring-1 ring-white/20 shadow-[0_8px_18px_-8px_rgb(0_0_0/0.55)]'
+          : 'shadow-[0_6px_14px_-8px_rgb(4_41_26/0.45)] dark:ring-1 dark:ring-white/15',
         className
       )}
-    >
-      <rect
-        x="3.5"
-        y="3.5"
-        width="29"
-        height="29"
-        rx="9.5"
-        stroke="currentColor"
-        strokeWidth="2.4"
-      />
-      <path d="M10.5 14.5h15" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-      <path
-        d="M11 14.5c0 4.2 3.1 7 7 7s7-2.8 7-7"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-      <path d="M18 10.5v15" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M18 11.5c1.5-2.6 4-3.3 5.2-2.6-.5 1.8-2.2 3.1-5.2 2.6Z" fill="currentColor" />
-    </svg>
+    />
   );
 }
 
