@@ -35,39 +35,126 @@ type copilotSimulator interface {
 	GetSensitivity(ctx context.Context, workspaceID int64, shockPct float64) ([]dto.SensitivityItemDTO, error)
 }
 
-// CopilotService powers Taka Copilot with a Hybrid architecture:
-// optional Gemini API grounded in real PostgreSQL data + deterministic local analytics fallback.
-type CopilotService struct {
-	recipes      copilotRecipeReader
-	ingredients  copilotIngredientReader
-	simulator    copilotSimulator
-	geminiAPIKey string
-	geminiModel  string
-	httpClient   *http.Client
-	geminiURL    string
+const (
+	defaultGeminiModel = "gemini-3.5-flash-lite"
+	defaultGeminiURL   = "https://generativelanguage.googleapis.com/v1beta/models"
+	defaultGroqModel   = "openai/gpt-oss-120b"
+	defaultGroqBaseURL = "https://api.groq.com/openai/v1"
+)
+
+// CopilotAIConfig configures the optional dual-provider LLM chain (Google AI Studio
+// Gemini + Groq/OpenAI-compatible failover) before deterministic local analytics fallback.
+type CopilotAIConfig struct {
+	PrimaryProvider string // "gemini" (default) | "groq"
+	GeminiAPIKey    string
+	GeminiModel     string
+	GeminiURL       string // optional override (used in unit tests)
+	GroqAPIKey      string
+	GroqModel       string
+	GroqBaseURL     string // default Groq API; can also target local Ollama (/v1)
 }
 
-// NewCopilotService constructs a Hybrid CopilotService.
+// CopilotService powers Taka Copilot with a 3-layer Hybrid architecture:
+// Primary LLM (Gemini or Groq) -> Secondary LLM failover -> deterministic local PostgreSQL analytics.
+type CopilotService struct {
+	recipes         copilotRecipeReader
+	ingredients     copilotIngredientReader
+	simulator       copilotSimulator
+	primaryProvider string
+	geminiAPIKey    string
+	geminiModel     string
+	geminiURL       string
+	groqAPIKey      string
+	groqModel       string
+	groqBaseURL     string
+	httpClient      *http.Client
+}
+
+// NewCopilotService constructs a Hybrid CopilotService with automatic provider failover.
 func NewCopilotService(
 	recipes copilotRecipeReader,
 	ingredients copilotIngredientReader,
 	simulator copilotSimulator,
-	geminiAPIKey string,
-	geminiModel string,
+	aiCfg CopilotAIConfig,
 ) *CopilotService {
-	modelName := strings.TrimSpace(geminiModel)
-	if modelName == "" {
-		modelName = "gemini-2.5-flash"
+	primary := strings.ToLower(strings.TrimSpace(aiCfg.PrimaryProvider))
+	if primary != "groq" {
+		primary = "gemini"
+	}
+	geminiModel := strings.TrimSpace(aiCfg.GeminiModel)
+	if geminiModel == "" {
+		geminiModel = defaultGeminiModel
+	}
+	geminiURL := strings.TrimSpace(aiCfg.GeminiURL)
+	if geminiURL == "" {
+		geminiURL = defaultGeminiURL
+	}
+	groqModel := strings.TrimSpace(aiCfg.GroqModel)
+	if groqModel == "" {
+		groqModel = defaultGroqModel
+	}
+	groqBaseURL := strings.TrimRight(strings.TrimSpace(aiCfg.GroqBaseURL), "/")
+	if groqBaseURL == "" {
+		groqBaseURL = defaultGroqBaseURL
 	}
 	return &CopilotService{
-		recipes:      recipes,
-		ingredients:  ingredients,
-		simulator:    simulator,
-		geminiAPIKey: strings.TrimSpace(geminiAPIKey),
-		geminiModel:  modelName,
-		httpClient:   &http.Client{Timeout: 10 * time.Second},
-		geminiURL:    "https://generativelanguage.googleapis.com/v1beta/models",
+		recipes:         recipes,
+		ingredients:     ingredients,
+		simulator:       simulator,
+		primaryProvider: primary,
+		geminiAPIKey:    strings.TrimSpace(aiCfg.GeminiAPIKey),
+		geminiModel:     geminiModel,
+		geminiURL:       strings.TrimRight(geminiURL, "/"),
+		groqAPIKey:      strings.TrimSpace(aiCfg.GroqAPIKey),
+		groqModel:       groqModel,
+		groqBaseURL:     groqBaseURL,
+		// 6s per provider keeps even dual-provider failover safely inside the 15s HTTP WriteTimeout.
+		httpClient: &http.Client{Timeout: 6 * time.Second},
 	}
+}
+
+func (s *CopilotService) hasGroqProvider() bool {
+	return s.groqAPIKey != "" || (s.groqBaseURL != "" && s.groqBaseURL != defaultGroqBaseURL)
+}
+
+func (s *CopilotService) hasAnyLLMProvider() bool {
+	return s.geminiAPIKey != "" || s.hasGroqProvider()
+}
+
+// ProviderSummary describes the active failover chain for startup diagnostics without leaking secrets.
+func (s *CopilotService) ProviderSummary() string {
+	chain := make([]string, 0, 3)
+	for _, p := range s.orderedProviders() {
+		if p == "gemini" {
+			chain = append(chain, "gemini:"+s.geminiModel)
+		} else if p == "groq" {
+			chain = append(chain, "groq:"+s.groqModel)
+		}
+	}
+	chain = append(chain, "local_analytics")
+	return strings.Join(chain, " -> ")
+}
+
+func (s *CopilotService) orderedProviders() []string {
+	providers := make([]string, 0, 2)
+	addGemini := func() {
+		if s.geminiAPIKey != "" {
+			providers = append(providers, "gemini")
+		}
+	}
+	addGroq := func() {
+		if s.hasGroqProvider() {
+			providers = append(providers, "groq")
+		}
+	}
+	if s.primaryProvider == "groq" {
+		addGroq()
+		addGemini()
+	} else {
+		addGemini()
+		addGroq()
+	}
+	return providers
 }
 
 var (
@@ -136,7 +223,7 @@ func (s *CopilotService) EstimateYield(ctx context.Context, req dto.YieldEstimat
 	}
 
 	fallback := estimateYieldLocal(name, req.PurchaseUnit)
-	if s.geminiAPIKey == "" {
+	if !s.hasAnyLLMProvider() {
 		return fallback, nil
 	}
 
@@ -148,7 +235,7 @@ Balas HANYA JSON valid dengan format:
 		fallbackUnit(req.PurchaseUnit),
 	)
 
-	raw, err := s.callGeminiJSON(ctx, prompt)
+	raw, source, modelName, err := s.callLLMJSON(ctx, prompt)
 	if err != nil {
 		return fallback, nil
 	}
@@ -174,7 +261,8 @@ Balas HANYA JSON valid dengan format:
 		SuggestedYieldPct: math.Round(parsed.SuggestedYieldPct*10) / 10,
 		RangeLabel:        rangeLbl,
 		Reason:            strings.TrimSpace(parsed.Reason),
-		Source:            "gemini",
+		Source:            source,
+		Model:             modelName,
 	}, nil
 }
 
@@ -207,11 +295,11 @@ func (s *CopilotService) askStaff(ctx context.Context, workspaceID int64, query 
 	}
 
 	fallback := buildStaffFallback(query, staffRecipes)
-	if s.geminiAPIKey == "" {
+	if !s.hasAnyLLMProvider() {
 		return fallback, nil
 	}
 
-	// Ground Gemini strictly in non-financial kitchen items only.
+	// Ground LLM strictly in non-financial kitchen items only.
 	ctxJSON, _ := json.Marshal(staffRecipes)
 	prompt := fmt.Sprintf(
 		`Kamu adalah Taka, maskot asisten dapur (Mode STAFF, READ-ONLY).
@@ -224,7 +312,7 @@ Balas HANYA JSON valid:
 		query,
 	)
 
-	if enriched := s.tryEnrichWithGemini(ctx, prompt, fallback); enriched != nil {
+	if enriched := s.tryEnrichWithLLM(ctx, prompt, fallback); enriched != nil {
 		return enriched, nil
 	}
 	return fallback, nil
@@ -260,11 +348,11 @@ func (s *CopilotService) askOwner(ctx context.Context, workspaceID int64, query 
 	}
 
 	fallback := buildOwnerFallback(query, recipes, ingredients, sensitivity, parsedShocks, simResult, req.RecipeID)
-	if s.geminiAPIKey == "" {
+	if !s.hasAnyLLMProvider() {
 		return fallback, nil
 	}
 
-	// Build a compact, strictly grounded snapshot of live PostgreSQL calculations for Gemini.
+	// Build a compact, strictly grounded snapshot of live PostgreSQL calculations for the LLM.
 	snapshot := map[string]any{
 		"context_page":     req.ContextPage,
 		"recipes":          recipes,
@@ -290,14 +378,14 @@ Balas HANYA JSON valid:
 		query,
 	)
 
-	if enriched := s.tryEnrichWithGemini(ctx, prompt, fallback); enriched != nil {
+	if enriched := s.tryEnrichWithLLM(ctx, prompt, fallback); enriched != nil {
 		return enriched, nil
 	}
 	return fallback, nil
 }
 
-func (s *CopilotService) tryEnrichWithGemini(ctx context.Context, prompt string, base *dto.CopilotResponse) *dto.CopilotResponse {
-	raw, err := s.callGeminiJSON(ctx, prompt)
+func (s *CopilotService) tryEnrichWithLLM(ctx context.Context, prompt string, base *dto.CopilotResponse) *dto.CopilotResponse {
+	raw, source, modelName, err := s.callLLMJSON(ctx, prompt)
 	if err != nil {
 		return nil
 	}
@@ -333,9 +421,35 @@ func (s *CopilotService) tryEnrichWithGemini(ctx context.Context, prompt string,
 	case "happy", "calm", "alert", "panic":
 		out.Mood = parsed.Mood
 	}
-	out.Source = "gemini"
-	out.Model = s.geminiModel
+	out.Source = source
+	out.Model = modelName
 	return &out
+}
+
+// callLLMJSON executes configured providers in priority order and automatically fails over
+// to the secondary provider if the primary hits rate limits (429), errors, or times out.
+func (s *CopilotService) callLLMJSON(ctx context.Context, prompt string) (rawJSON, source, modelName string, err error) {
+	var lastErr error
+	for _, provider := range s.orderedProviders() {
+		switch provider {
+		case "gemini":
+			raw, callErr := s.callGeminiJSON(ctx, prompt)
+			if callErr == nil && raw != "" {
+				return raw, "gemini", s.geminiModel, nil
+			}
+			lastErr = callErr
+		case "groq":
+			raw, callErr := s.callGroqJSON(ctx, prompt)
+			if callErr == nil && raw != "" {
+				return raw, "groq", s.groqModel, nil
+			}
+			lastErr = callErr
+		}
+	}
+	if lastErr == nil {
+		lastErr = errors.New("no llm provider configured")
+	}
+	return "", "", "", lastErr
 }
 
 func (s *CopilotService) callGeminiJSON(ctx context.Context, prompt string) (string, error) {
@@ -396,11 +510,87 @@ func (s *CopilotService) callGeminiJSON(ctx context.Context, prompt string) (str
 		return "", errors.New("empty gemini response")
 	}
 
-	text := strings.TrimSpace(envelope.Candidates[0].Content.Parts[0].Text)
+	return extractJSONPayload(envelope.Candidates[0].Content.Parts[0].Text), nil
+}
+
+// callGroqJSON calls Groq (or any OpenAI-compatible endpoint such as local Ollama /v1)
+// using structured JSON mode with low reasoning effort on gpt-oss models for sub-second latency.
+func (s *CopilotService) callGroqJSON(ctx context.Context, prompt string) (string, error) {
+	endpoint := strings.TrimRight(s.groqBaseURL, "/") + "/chat/completions"
+	payload := map[string]any{
+		"model": s.groqModel,
+		"messages": []map[string]string{
+			{
+				"role":    "user",
+				"content": prompt,
+			},
+		},
+		"temperature":     0.25,
+		"max_tokens":      1024,
+		"response_format": map[string]string{"type": "json_object"},
+	}
+	if strings.HasPrefix(strings.ToLower(s.groqModel), "openai/gpt-oss-") {
+		payload["reasoning_effort"] = "low"
+	}
+
+	bodyBytes, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if s.groqAPIKey != "" {
+		req.Header.Set("Authorization", "Bearer "+s.groqAPIKey)
+	}
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("groq status %d", resp.StatusCode)
+	}
+
+	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return "", err
+	}
+
+	var envelope struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(respBytes, &envelope); err != nil {
+		return "", err
+	}
+	if len(envelope.Choices) == 0 || strings.TrimSpace(envelope.Choices[0].Message.Content) == "" {
+		return "", errors.New("empty groq response")
+	}
+
+	return extractJSONPayload(envelope.Choices[0].Message.Content), nil
+}
+
+func extractJSONPayload(raw string) string {
+	text := strings.TrimSpace(raw)
 	text = strings.TrimPrefix(text, "```json")
 	text = strings.TrimPrefix(text, "```")
 	text = strings.TrimSuffix(text, "```")
-	return strings.TrimSpace(text), nil
+	text = strings.TrimSpace(text)
+	if start := strings.IndexByte(text, '{'); start >= 0 {
+		if end := strings.LastIndexByte(text, '}'); end > start {
+			return text[start : end+1]
+		}
+	}
+	return text
 }
 
 // ParseShockIntent extracts ingredient price-shock pairs from Indonesian natural language,

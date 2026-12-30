@@ -67,7 +67,7 @@ cd backend && go run ./cmd/server
 ```
 > Migrasi skema 7 tabel (`001_init_schema.sql` dengan `pg_advisory_xact_lock`) dan seeder idempoten *"TEFA Kuliner & Kedai Nusantara"* langsung berjalan otomatis saat server start (`AUTO_SEED=true` atau flag `-seed`).
 >
-> **Taka Copilot AI (Hybrid):** Isi `GEMINI_API_KEY` pada `backend/.env` untuk mengaktifkan Gemini API live berbasis data workspace, atau biarkan kosong agar Taka Copilot otomatis berjalan memakai mesin analitik PostgreSQL lokal tanpa perlu API key eksternal.
+> **Taka Copilot AI (Hybrid 3-Layer):** Isi `GEMINI_API_KEY` dan/atau `GROQ_API_KEY` pada `backend/.env` untuk mengaktifkan dual-provider failover otomatis (`Gemini -> Groq -> Local Analytics Go`, prioritas bisa dibalik lewat `AI_PRIMARY_PROVIDER=groq`, dan `GROQ_BASE_URL` juga kompatibel dengan Ollama lokal), atau biarkan kosong agar Taka Copilot tetap berjalan 100% memakai mesin analitik PostgreSQL lokal.
 
 ### 4. Jalankan Frontend React di terminal kedua
 ```bash

@@ -850,7 +850,9 @@ export function SimulatorPage() {
                     <p className="text-[11.5px] text-[var(--muted-foreground)]">
                       {copilotAdvice?.source === 'gemini'
                         ? `Gemini · ${copilotAdvice.model ?? 'Live'}`
-                        : 'Analisis harga, porsi & bundling'}
+                        : copilotAdvice?.source === 'groq'
+                          ? `Groq · ${copilotAdvice.model ?? 'Live'}`
+                          : 'Analisis harga, porsi & bundling'}
                     </p>
                   </div>
                 </div>

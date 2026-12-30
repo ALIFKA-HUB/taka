@@ -27,7 +27,7 @@ type CopilotResponse struct {
 	Answer    string              `json:"answer"`
 	Bullets   []string            `json:"bullets"`
 	Mood      string              `json:"mood"`   // "happy" | "calm" | "alert" | "panic"
-	Source    string              `json:"source"` // "gemini" | "local_analytics"
+	Source    string              `json:"source"` // "gemini" | "groq" | "local_analytics"
 	Model     string              `json:"model,omitempty"`
 	Metrics   []CopilotMetricChip `json:"metrics,omitempty"`
 	Actions   []CopilotAction     `json:"actions,omitempty"`
@@ -46,5 +46,6 @@ type YieldEstimateResponse struct {
 	SuggestedYieldPct float64 `json:"suggested_yield_pct"`
 	RangeLabel        string  `json:"range_label"`
 	Reason            string  `json:"reason"`
-	Source            string  `json:"source"` // "gemini" | "local_analytics"
+	Source            string  `json:"source"` // "gemini" | "groq" | "local_analytics"
+	Model             string  `json:"model,omitempty"`
 }

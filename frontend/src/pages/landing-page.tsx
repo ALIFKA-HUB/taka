@@ -80,10 +80,10 @@ const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: 'copilot',
-    question: 'Apakah Taka Copilot AI tetap jalan tanpa kunci API Gemini?',
+    question: 'Apakah Taka Copilot AI tetap jalan tanpa kunci API eksternal?',
     answer:
-      'Ya. Taka Copilot memakai arsitektur hybrid. Jika GEMINI_API_KEY dikonfigurasi di server, narasi diperkaya model Gemini. Jika kosong atau sedang offline, mesin analitik deterministik di backend Go tetap menjawab cepat langsung dari data resep, sensitivitas bahan, dan simulasi Neon PostgreSQL.',
-    keywords: 'copilot ai gemini offline local analytics hybrid',
+      'Ya. Taka Copilot memakai arsitektur hybrid 3-lapis. Jika GEMINI_API_KEY dan GROQ_API_KEY dikonfigurasi di server, narasi diperkaya live dengan failover otomatis antar-provider. Jika kuota habis atau sedang offline, mesin analitik deterministik di backend Go tetap menjawab cepat langsung dari data resep, sensitivitas bahan, dan simulasi Neon PostgreSQL.',
+    keywords: 'copilot ai gemini groq offline local analytics hybrid failover',
   },
   {
     id: 'recommendation',

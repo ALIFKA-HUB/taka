@@ -220,7 +220,7 @@ export interface CopilotResponse {
   answer: string;
   bullets: string[];
   mood: CopilotMood;
-  source: 'gemini' | 'local_analytics';
+  source: 'gemini' | 'groq' | 'local_analytics';
   model?: string;
   metrics?: CopilotMetricChip[];
   actions?: CopilotAction[];
@@ -232,5 +232,6 @@ export interface YieldEstimateResponse {
   suggested_yield_pct: number;
   range_label: string;
   reason: string;
-  source: 'gemini' | 'local_analytics';
+  source: 'gemini' | 'groq' | 'local_analytics';
+  model?: string;
 }

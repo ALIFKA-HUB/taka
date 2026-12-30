@@ -24,6 +24,10 @@ type Config struct {
 	DemoSeedPassword    string
 	GeminiAPIKey        string
 	GeminiModel         string
+	GroqAPIKey          string
+	GroqModel           string
+	GroqBaseURL         string
+	AIPrimaryProvider   string
 	IsServerless        bool
 	SkipMigrations      bool
 }
@@ -97,7 +101,11 @@ func Load() (*Config, error) {
 		AutoSeed:            autoSeed,
 		DemoSeedPassword:    demoPassword,
 		GeminiAPIKey:        strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
-		GeminiModel:         getEnv("GEMINI_MODEL", "gemini-2.5-flash"),
+		GeminiModel:         getEnv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+		GroqAPIKey:          strings.TrimSpace(os.Getenv("GROQ_API_KEY")),
+		GroqModel:           getEnv("GROQ_MODEL", "openai/gpt-oss-120b"),
+		GroqBaseURL:         getEnv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+		AIPrimaryProvider:   strings.ToLower(getEnv("AI_PRIMARY_PROVIDER", "gemini")),
 		IsServerless:        isServerless,
 		SkipMigrations:      skipMigrations,
 	}, nil

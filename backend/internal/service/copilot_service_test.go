@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -135,7 +138,7 @@ func TestParseShockIntentMultiIngredient(t *testing.T) {
 func TestCopilotStaffStrictRBACIsolation(t *testing.T) {
 	recipes := &stubRecipeReader{}
 	sim := &stubSimulator{}
-	svc := NewCopilotService(recipes, &stubIngredientReader{}, sim, "", "")
+	svc := NewCopilotService(recipes, &stubIngredientReader{}, sim, CopilotAIConfig{})
 
 	// Financial prompt must be blocked without touching owner recipes.
 	res, err := svc.Ask(context.Background(), 1, model.RoleStaff, dto.CopilotRequest{
@@ -169,7 +172,7 @@ func TestCopilotStaffStrictRBACIsolation(t *testing.T) {
 func TestCopilotOwnerSimulationAction(t *testing.T) {
 	recipes := &stubRecipeReader{}
 	sim := &stubSimulator{}
-	svc := NewCopilotService(recipes, &stubIngredientReader{}, sim, "", "")
+	svc := NewCopilotService(recipes, &stubIngredientReader{}, sim, CopilotAIConfig{})
 
 	res, err := svc.Ask(context.Background(), 1, model.RoleOwner, dto.CopilotRequest{
 		Query: "Simulasi ayam naik 25% dan cabai +80%",
@@ -189,7 +192,7 @@ func TestCopilotOwnerSimulationAction(t *testing.T) {
 }
 
 func TestEstimateYieldLocalBenchmarks(t *testing.T) {
-	svc := NewCopilotService(&stubRecipeReader{}, &stubIngredientReader{}, &stubSimulator{}, "", "")
+	svc := NewCopilotService(&stubRecipeReader{}, &stubIngredientReader{}, &stubSimulator{}, CopilotAIConfig{})
 	res, err := svc.EstimateYield(context.Background(), dto.YieldEstimateRequest{
 		IngredientName: "Udang Kupas Segar",
 		PurchaseUnit:   "kg",
@@ -199,5 +202,121 @@ func TestEstimateYieldLocalBenchmarks(t *testing.T) {
 	}
 	if res.SuggestedYieldPct != 65 {
 		t.Errorf("expected 65%% yield for udang, got %.1f%%", res.SuggestedYieldPct)
+	}
+}
+
+func TestCopilotDualProviderFailoverGeminiToGroq(t *testing.T) {
+	geminiHits := 0
+	geminiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		geminiHits++
+		if r.Header.Get("x-goog-api-key") != "test-gemini-key" {
+			t.Errorf("missing x-goog-api-key header")
+		}
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer geminiSrv.Close()
+
+	groqHits := 0
+	groqSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		groqHits++
+		if r.Header.Get("Authorization") != "Bearer test-groq-key" {
+			t.Errorf("missing Bearer auth header on groq request")
+		}
+		var reqBody map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
+			t.Errorf("invalid groq json request: %v", err)
+		}
+		if reqBody["reasoning_effort"] != "low" {
+			t.Errorf("expected reasoning_effort=low for gpt-oss model, got %v", reqBody["reasoning_effort"])
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"answer\":\"Margin ayam geprek perlu dinaikkan ke Rp19.500.\",\"bullets\":[\"Naikkan harga ke Rp19.500\",\"Bundling Es Kopi Susu\"],\"mood\":\"alert\"}"}}]}`))
+	}))
+	defer groqSrv.Close()
+
+	svc := NewCopilotService(&stubRecipeReader{}, &stubIngredientReader{}, &stubSimulator{}, CopilotAIConfig{
+		PrimaryProvider: "gemini",
+		GeminiAPIKey:    "test-gemini-key",
+		GeminiModel:     "gemini-3.5-flash-lite",
+		GeminiURL:       geminiSrv.URL,
+		GroqAPIKey:      "test-groq-key",
+		GroqModel:       "openai/gpt-oss-120b",
+		GroqBaseURL:     groqSrv.URL,
+	})
+
+	if got := svc.ProviderSummary(); got != "gemini:gemini-3.5-flash-lite -> groq:openai/gpt-oss-120b -> local_analytics" {
+		t.Errorf("unexpected provider summary: %s", got)
+	}
+
+	res, err := svc.Ask(context.Background(), 1, model.RoleOwner, dto.CopilotRequest{
+		Query: "Strategi menaikkan margin Ayam Geprek",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if geminiHits != 1 || groqHits != 1 {
+		t.Fatalf("expected 1 gemini hit and 1 groq failover hit, got gemini=%d groq=%d", geminiHits, groqHits)
+	}
+	if res.Source != "groq" || res.Model != "openai/gpt-oss-120b" {
+		t.Errorf("expected groq failover source, got source=%s model=%s", res.Source, res.Model)
+	}
+	if !strings.Contains(res.Answer, "Rp19.500") {
+		t.Errorf("expected groq answer preserved, got: %s", res.Answer)
+	}
+}
+
+func TestCopilotGroqPrimaryAndLocalFallback(t *testing.T) {
+	groqSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer groqSrv.Close()
+
+	geminiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"suggested_yield_pct\":78,\"range_label\":\"75% - 82%\",\"reason\":\"Susut tulang dan air saat pemasakan.\"}"}]}}]}`))
+	}))
+	defer geminiSrv.Close()
+
+	svc := NewCopilotService(&stubRecipeReader{}, &stubIngredientReader{}, &stubSimulator{}, CopilotAIConfig{
+		PrimaryProvider: "groq",
+		GeminiAPIKey:    "test-gemini-key",
+		GeminiModel:     "gemini-3.5-flash-lite",
+		GeminiURL:       geminiSrv.URL,
+		GroqAPIKey:      "test-groq-key",
+		GroqModel:       "openai/gpt-oss-20b",
+		GroqBaseURL:     groqSrv.URL,
+	})
+
+	est, err := svc.EstimateYield(context.Background(), dto.YieldEstimateRequest{
+		IngredientName: "Ikan Salmon Fillet",
+		PurchaseUnit:   "kg",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if est.Source != "gemini" || est.Model != "gemini-3.5-flash-lite" || est.SuggestedYieldPct != 78 {
+		t.Errorf("expected gemini failover for yield estimate, got %+v", est)
+	}
+
+	// Verify deterministic fallback when both external providers are down.
+	downSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer downSrv.Close()
+
+	svcDown := NewCopilotService(&stubRecipeReader{}, &stubIngredientReader{}, &stubSimulator{}, CopilotAIConfig{
+		GeminiAPIKey: "k1",
+		GeminiURL:    downSrv.URL,
+		GroqAPIKey:   "k2",
+		GroqBaseURL:  downSrv.URL,
+	})
+	res, err := svcDown.Ask(context.Background(), 1, model.RoleOwner, dto.CopilotRequest{
+		Query: "Menu mana yang paling rawan rugi?",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error on full outage: %v", err)
+	}
+	if res.Source != "local_analytics" {
+		t.Errorf("expected local_analytics fallback when both providers fail, got %s", res.Source)
 	}
 }

@@ -145,7 +145,9 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
                     <span className="rounded-[6px] bg-[var(--fy-100)] px-2 py-0.5 text-[11px] font-medium text-[var(--fy-accent-ink)] shadow-[inset_0_0_0_1px_currentColor]">
                       {response?.source === 'gemini'
                         ? `Gemini · ${response.model ?? 'Live'}`
-                        : 'Hybrid AI · Data DB Aktif'}
+                        : response?.source === 'groq'
+                          ? `Groq · ${response.model ?? 'Live'}`
+                          : 'Hybrid AI · Data DB Aktif'}
                     </span>
                     {!isOwner && (
                       <span className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted-foreground)]">

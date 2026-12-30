@@ -79,7 +79,14 @@ func main() {
 	ingSvc := service.NewIngredientService(ingRepo, ledgerRepo)
 	recipeSvc := service.NewRecipeService(recipeRepo)
 	simSvc := service.NewSimulatorService(analyticsRepo)
-	copilotSvc := service.NewCopilotService(recipeSvc, ingSvc, simSvc, cfg.GeminiAPIKey, cfg.GeminiModel)
+	copilotSvc := service.NewCopilotService(recipeSvc, ingSvc, simSvc, service.CopilotAIConfig{
+		PrimaryProvider: cfg.AIPrimaryProvider,
+		GeminiAPIKey:    cfg.GeminiAPIKey,
+		GeminiModel:     cfg.GeminiModel,
+		GroqAPIKey:      cfg.GroqAPIKey,
+		GroqModel:       cfg.GroqModel,
+		GroqBaseURL:     cfg.GroqBaseURL,
+	})
 
 	// 5 login bursts, 1 refill per 12s (5/min), idle IP eviction after 10 minutes.
 	loginLimiter := middleware.NewIPRateLimiter(rootCtx, rate.Every(12*time.Second), 5, 10*time.Minute, 10_000)
@@ -114,11 +121,7 @@ func main() {
 	}
 
 	go func() {
-		mode := "local_analytics"
-		if cfg.GeminiAPIKey != "" {
-			mode = "gemini:" + cfg.GeminiModel
-		}
-		slog.Info("Taka API server listening", "addr", srv.Addr, "env", cfg.AppEnv, "copilot", mode)
+		slog.Info("Taka API server listening", "addr", srv.Addr, "env", cfg.AppEnv, "copilot", copilotSvc.ProviderSummary())
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("http server error", "err", err)
 			stop()
