@@ -235,7 +235,7 @@ export function DashboardTour({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.98 }}
               transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto w-full max-w-[540px] rounded-[24px] bg-[var(--card)] text-[var(--foreground)] p-5 sm:p-6 shadow-[var(--shadow-overlay)] ring-1 ring-[var(--border)]"
+              className="pointer-events-auto w-full max-w-[540px] max-h-[82dvh] overflow-y-auto rounded-[24px] bg-[var(--card)] text-[var(--foreground)] p-5 sm:p-6 shadow-[var(--shadow-overlay)] ring-1 ring-[var(--border)]"
             >
               {/* Header */}
               <div className="flex items-start justify-between gap-3">

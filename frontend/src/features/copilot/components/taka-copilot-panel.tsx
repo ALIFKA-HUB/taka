@@ -547,44 +547,58 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
             className="flex flex-col w-full max-w-[700px] max-h-[88dvh] rounded-[24px] bg-[var(--card)] text-[var(--foreground)] shadow-[var(--shadow-overlay)] overflow-hidden"
           >
             {/* Header with live Taka Mascot + Thread Controls */}
-            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border)] px-4 sm:px-5 py-3.5 shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                <TakaMascot3D mood={mascotMood} size={64} />
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3.5 sm:px-5 py-3 shrink-0">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="shrink-0">
+                  <TakaMascot3D mood={mascotMood} size={52} />
+                </div>
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--foreground)]">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h2 className="text-[16px] sm:text-[17px] font-semibold tracking-[-0.02em] text-[var(--foreground)] whitespace-nowrap">
                       Taka Copilot
                     </h2>
-                    <span className="rounded-[6px] bg-[var(--fy-100)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--fy-accent-ink)] shadow-[inset_0_0_0_1px_currentColor]">
-                      {latestAssistantResp?.source === 'gemini'
-                        ? `Gemini · ${latestAssistantResp.model ?? 'Live'}`
-                        : latestAssistantResp?.source === 'groq'
-                          ? `Groq · ${latestAssistantResp.model ?? 'Live'}`
-                          : ctxConfig.label}
+                    <span className="max-w-[116px] sm:max-w-none truncate whitespace-nowrap rounded-[6px] bg-[var(--fy-100)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--fy-accent-ink)] shadow-[inset_0_0_0_1px_currentColor]">
+                      {latestAssistantResp?.source === 'gemini' ? (
+                        <>
+                          <span className="sm:hidden">Gemini AI</span>
+                          <span className="hidden sm:inline">
+                            Gemini · {latestAssistantResp.model ?? 'Live'}
+                          </span>
+                        </>
+                      ) : latestAssistantResp?.source === 'groq' ? (
+                        <>
+                          <span className="sm:hidden">Groq AI</span>
+                          <span className="hidden sm:inline">
+                            Groq · {latestAssistantResp.model ?? 'Live'}
+                          </span>
+                        </>
+                      ) : (
+                        ctxConfig.label
+                      )}
                     </span>
                     {!isOwner && (
-                      <span className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--muted)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--muted-foreground)]">
+                      <span className="hidden sm:inline-flex items-center gap-1 rounded-[6px] bg-[var(--muted)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--muted-foreground)] shrink-0">
                         <ShieldCheck className="h-3 w-3" />
                         0% Modal
                       </span>
                     )}
                   </div>
-                  <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5 truncate">
+                  <p className="text-[11.5px] sm:text-[12px] text-[var(--muted-foreground)] mt-0.5 truncate">
                     {isOwner
-                      ? 'Obrolan nyambung · Khusus kuliner, modal, simulasi, & bantu input 1-klik.'
+                      ? 'Obrolan nyambung · Kuliner, modal (HPP), simulasi, & input 1-klik.'
                       : 'Asisten dapur: hitung takaran porsi & SOP masak.'}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                 {threads.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setHistoryOpen(v => !v)}
                     aria-expanded={historyOpen}
                     title="Riwayat Obrolan"
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors cursor-pointer fy-focus-ring ${
+                    className={`inline-flex h-8 sm:h-9 items-center gap-1 rounded-full px-2.5 sm:px-3 text-[12px] font-medium transition-colors cursor-pointer fy-focus-ring ${
                       historyOpen
                         ? 'bg-[var(--fy-100)] text-[var(--fy-accent-ink)]'
                         : 'bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
@@ -599,7 +613,7 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
                   type="button"
                   onClick={startNewChat}
                   title="Mulai Obrolan Baru"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--muted)] px-3 text-[12px] font-medium text-[var(--foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--fy-accent-ink)] transition-colors cursor-pointer fy-focus-ring"
+                  className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full bg-[var(--muted)] px-2.5 sm:px-3 text-[12px] font-medium text-[var(--foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--fy-accent-ink)] transition-colors cursor-pointer fy-focus-ring"
                 >
                   <MessageSquarePlus className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Baru</span>
@@ -608,7 +622,7 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
                   type="button"
                   onClick={onClose}
                   aria-label="Tutup Taka Copilot"
-                  className="grid h-9 w-9 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--foreground)] transition-colors cursor-pointer fy-focus-ring"
+                  className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--foreground)] transition-colors cursor-pointer fy-focus-ring"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -905,11 +919,11 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
             {/* Sticky Bottom Composer + Guardrail Notice */}
             <form
               onSubmit={handleSubmit}
-              className="border-t border-[var(--border)] bg-[var(--muted)]/55 px-4 py-3 space-y-2 shrink-0"
+              className="border-t border-[var(--border)] bg-[var(--muted)]/55 px-3 sm:px-4 py-3 space-y-2 shrink-0"
             >
               <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Sparkles className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fy-accent-ink)]" />
+                <div className="relative flex-1 min-w-0">
+                  <Sparkles className="pointer-events-none absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fy-accent-ink)]" />
                   <input
                     ref={inputRef}
                     type="text"
@@ -917,18 +931,23 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
                     onChange={e => setQuery(e.target.value)}
                     placeholder={
                       isOwner
-                        ? 'Tanya lanjutan, simulasi harga, atau suruh Taka input data...'
-                        : 'Contoh: Takaran 15 porsi Nasi Ayam Geprek'
+                        ? 'Tanya Taka atau minta bantu input data...'
+                        : 'Contoh: Takaran 15 porsi Ayam Geprek'
                     }
-                    className="h-11 w-full rounded-full border-[1.5px] border-[var(--border)] bg-[var(--card)] pl-11 pr-4 text-[14px] text-[var(--foreground)] placeholder:text-[var(--fy-faint)] outline-none focus-visible:border-[#43865f] focus-visible:shadow-[0_0_0_3px_rgb(67_134_95/0.2)]"
+                    className="h-11 w-full min-w-0 rounded-full border-[1.5px] border-[var(--border)] bg-[var(--card)] pl-10 sm:pl-11 pr-3.5 text-[14px] text-[var(--foreground)] placeholder:text-[var(--fy-faint)] outline-none focus-visible:border-[#43865f] focus-visible:shadow-[0_0_0_3px_rgb(67_134_95/0.2)]"
                   />
                 </div>
-                <Button type="submit" size="md" disabled={loading || !query.trim()}>
+                <Button
+                  type="submit"
+                  size="md"
+                  className="shrink-0 px-3.5 sm:px-5"
+                  disabled={loading || !query.trim()}
+                >
                   {loading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <>
-                      Kirim
+                      <span className="hidden sm:inline">Kirim</span>
                       <Send className="h-3.5 w-3.5" />
                     </>
                   )}

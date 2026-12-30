@@ -146,7 +146,7 @@ export function PillBarChart({ items, onSelect }: PillBarChartProps) {
                     setSelectedIdx(idx);
                     onSelect?.(item);
                   }}
-                  className="relative self-end w-full min-h-[40px] rounded-full overflow-hidden cursor-pointer fy-focus-ring"
+                  className="relative self-end mx-auto w-full max-w-[76px] min-h-[40px] rounded-full overflow-hidden cursor-pointer fy-focus-ring"
                 >
                   <motion.span
                     initial={prefersReduced ? false : { y: '104%' }}

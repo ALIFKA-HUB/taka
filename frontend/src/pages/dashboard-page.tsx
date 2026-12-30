@@ -886,7 +886,7 @@ export function DashboardPage() {
                 <div
                   role="group"
                   aria-label="Filter status margin"
-                  className="inline-flex items-center gap-0.5 rounded-full bg-[var(--muted)] p-1"
+                  className="inline-flex max-w-full overflow-x-auto items-center gap-0.5 rounded-full bg-[var(--muted)] p-1"
                 >
                   {STATUS_TABS.map(tab => {
                     const active = statusFilter === tab.key;
@@ -896,7 +896,7 @@ export function DashboardPage() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => setStatusFilter(tab.key)}
-                        className={`relative h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200 cursor-pointer fy-focus-inset ${
+                        className={`relative h-8 shrink-0 rounded-full px-2.5 sm:px-3.5 text-[12.5px] sm:text-[13px] font-medium transition-colors duration-200 cursor-pointer fy-focus-inset ${
                           active
                             ? 'text-[#f2f8f4]'
                             : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'

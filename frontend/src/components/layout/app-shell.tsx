@@ -114,7 +114,7 @@ function highlightMatch(text: string, query: string): ReactNode {
 }
 
 // Only mount one sidebar, including during drawer exit and breakpoint changes.
-const desktop = window.matchMedia('(min-width: 48rem)');
+const desktop = window.matchMedia('(min-width: 64rem)');
 function subscribeDesktop(onChange: () => void) {
   desktop.addEventListener('change', onChange);
   return () => desktop.removeEventListener('change', onChange);
@@ -273,7 +273,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setMobileOpen(false)}
           aria-label="Tutup menu"
-          className="md:hidden flex h-9 w-9 items-center justify-center rounded-full bg-[var(--card)] text-[var(--muted-foreground)]"
+          className="lg:hidden flex h-9 w-9 items-center justify-center rounded-full bg-[var(--card)] text-[var(--muted-foreground)]"
         >
           <X className="h-4 w-4" />
         </button>
@@ -360,9 +360,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     .toUpperCase();
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--background)] p-2.5 md:p-[14px] flex gap-[14px]">
+    <div className="min-h-[100dvh] bg-[var(--background)] p-2.5 md:p-[14px] flex gap-[14px] overflow-x-clip">
       {isDesktop ? (
-        <aside className="hidden md:block w-[252px] shrink-0 sticky top-[14px] h-[calc(100dvh-28px)]">
+        <aside className="hidden lg:block w-[252px] shrink-0 sticky top-[14px] h-[calc(100dvh-28px)]">
           {sidebarContent}
         </aside>
       ) : (
@@ -373,7 +373,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-50 md:hidden flex bg-[#0a0e0b]/45 backdrop-blur-[2px] p-3"
+              className="fixed inset-0 z-50 lg:hidden flex bg-[#0a0e0b]/45 backdrop-blur-[2px] p-3"
               onClick={e => {
                 if (e.target === e.currentTarget) setMobileOpen(false);
               }}
@@ -394,19 +394,39 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Right Column: Top Header Bar + Main Bento Well */}
       <div className="flex-1 min-w-0 flex flex-col gap-[14px]">
         {/* Top Header Bar */}
-        <header className="sticky top-2.5 md:top-[14px] z-30 flex items-center justify-between gap-3 rounded-[20px] md:rounded-[26px] bg-[var(--muted)] px-3.5 md:px-5 py-3 shadow-[0_2px_10px_rgb(19_26_21/0.04)] dark:shadow-[0_2px_12px_rgb(0_0_0/0.3)]">
-          {/* Left: Mobile drawer button + Unified Pill Search & Taka Copilot Bar */}
-          <div className="flex items-center gap-2.5 flex-1 min-w-0">
+        <header className="sticky top-2.5 md:top-[14px] z-30 flex items-center justify-between gap-2 sm:gap-3 rounded-[20px] md:rounded-[26px] bg-[var(--muted)] px-3 sm:px-5 py-2.5 sm:py-3 shadow-[0_2px_10px_rgb(19_26_21/0.04)] dark:shadow-[0_2px_12px_rgb(0_0_0/0.3)]">
+          {/* Left: Mobile/Tablet drawer button + Unified Pill Search & Taka Copilot Bar */}
+          <div className="flex items-center gap-2 sm:gap-2.5 flex-1 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Buka menu navigasi"
-              className="md:hidden flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--card)] text-[var(--foreground)] fy-focus-ring"
+              className="lg:hidden flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-[var(--card)] text-[var(--foreground)] fy-focus-ring"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <div ref={searchWrapRef} className="relative flex-1 max-w-[460px]">
+            {/* Mobile (<640px): clean full-tap pill button to open Taka Copilot without squished text input */}
+            <button
+              type="button"
+              onClick={() => openCopilotWith('')}
+              aria-label="Buka Taka Copilot AI"
+              className="sm:hidden flex-1 min-w-0 h-10 inline-flex items-center justify-between gap-2 rounded-full bg-[var(--card)] px-3.5 text-left text-[13px] font-medium text-[var(--muted-foreground)] active:scale-[0.98] transition-transform fy-focus-ring"
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--fy-accent-ink)]" />
+                <span className="truncate text-[var(--foreground)]">{copilotLabel}</span>
+              </span>
+              <span className="shrink-0 rounded-full bg-[var(--fy-100)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--fy-accent-ink)]">
+                AI
+              </span>
+            </button>
+
+            {/* Tablet & Desktop (>=640px): inline search + quick nav + Taka AI trigger */}
+            <div
+              ref={searchWrapRef}
+              className="hidden sm:block relative flex-1 min-w-0 max-w-[460px]"
+            >
               <Search
                 className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-[var(--foreground)]"
                 strokeWidth={1.9}
@@ -430,7 +450,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     : 'Tanya takaran porsi ke Taka... (Ctrl+K)'
                 }
                 aria-label="Pencarian cepat dan Taka Copilot"
-                className="h-11 md:h-12 w-full rounded-full border-0 bg-[var(--card)] pl-11 pr-[102px] text-[14px] text-[var(--foreground)] placeholder:text-[var(--fy-faint)] outline-none transition-shadow duration-200 focus-visible:shadow-[0_0_0_3px_var(--muted),0_0_0_5px_#43865f]"
+                className="h-11 md:h-12 w-full min-w-0 rounded-full border-0 bg-[var(--card)] pl-11 pr-[102px] text-[14px] text-[var(--foreground)] placeholder:text-[var(--fy-faint)] outline-none transition-shadow duration-200 focus-visible:shadow-[0_0_0_3px_var(--muted),0_0_0_5px_#43865f]"
               />
 
               {/* Integrated Taka Copilot Pill Trigger inside Search Bar */}
@@ -494,8 +514,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           {/* Right: Theme Switch + Status Pill + Account Profile + Logout */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <ThemeToggleButton />
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <ThemeToggleButton className="h-10 w-10 sm:h-11 sm:w-11 md:h-12 md:w-12" />
 
             <div ref={statusWrapRef} className="relative">
               <button
@@ -503,17 +523,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => setStatusOpen(prev => !prev)}
                 aria-label="Status koneksi database dan sesi"
                 aria-expanded={statusOpen}
-                className="relative grid h-11 w-11 md:h-12 md:w-12 place-items-center rounded-full bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 fy-focus-ring"
+                className="relative grid h-10 w-10 sm:h-11 sm:w-11 md:h-12 md:w-12 place-items-center rounded-full bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 fy-focus-ring"
               >
-                <Database className="h-[19px] w-[19px]" strokeWidth={1.8} />
+                <Database className="h-[18px] w-[18px] sm:h-[19px] sm:w-[19px]" strokeWidth={1.8} />
                 <span
                   aria-hidden="true"
-                  className="absolute right-3 top-3 h-2 w-2 rounded-full bg-[#1d7347] dark:bg-[#7daa8d] shadow-[0_0_0_2px_var(--card)]"
+                  className="absolute right-2.5 top-2.5 sm:right-3 sm:top-3 h-2 w-2 rounded-full bg-[#1d7347] dark:bg-[#7daa8d] shadow-[0_0_0_2px_var(--card)]"
                 />
               </button>
 
               {statusOpen && (
-                <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-64 rounded-[20px] bg-[var(--card)] p-4 shadow-[var(--shadow-overlay)] text-[13px]">
+                <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-64 max-w-[calc(100vw-2rem)] rounded-[20px] bg-[var(--card)] p-4 shadow-[var(--shadow-overlay)] text-[13px]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-[var(--foreground)]">Status Sistem Taka</span>
                     <span className="rounded-[6px] bg-[var(--fy-100)] px-2 py-0.5 text-[11px] font-medium text-[var(--fy-accent-ink)] shadow-[inset_0_0_0_1px_currentColor]">
@@ -541,16 +561,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             </div>
 
-            {/* User identity cluster */}
-            <div className="hidden sm:flex items-center gap-2.5 pl-1">
+            {/* User identity cluster (avatar from md+, full name/email from xl+ so tablet/laptop stay uncrowded) */}
+            <div className="hidden md:flex items-center gap-2.5 pl-0.5">
               <span
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[13px] font-semibold tracking-[0.02em] text-[#131a15]/80"
                 style={{ backgroundColor: isOwner ? '#f4c9b4' : '#cdeccf' }}
+                title={`${user?.name ?? ''} (${user?.email ?? ''})`}
                 aria-hidden="true"
               >
                 {initials}
               </span>
-              <div className="min-w-0 leading-tight">
+              <div className="hidden xl:block min-w-0 leading-tight">
                 <p className="text-[14px] font-medium text-[var(--foreground)] truncate max-w-[140px]">
                   {user?.name}
                 </p>
@@ -565,7 +586,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={handleLogout}
               aria-label="Keluar dari akun"
               title="Keluar Akun"
-              className="grid h-10 w-10 md:h-11 md:w-11 place-items-center rounded-full bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--fy-rose)] hover:bg-[var(--fy-rose-bg)] transition-colors cursor-pointer fy-focus-ring"
+              className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-full bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--fy-rose)] hover:bg-[var(--fy-rose-bg)] transition-colors cursor-pointer fy-focus-ring"
             >
               <LogOut className="h-[17px] w-[17px]" strokeWidth={1.85} />
             </button>
@@ -573,15 +594,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         {/* Main Bento Well */}
-        <main className="flex-1 rounded-[20px] md:rounded-[26px] bg-[var(--muted)] p-4 sm:p-6 md:p-7 pb-24 md:pb-8">
+        <main className="flex-1 rounded-[20px] md:rounded-[26px] bg-[var(--muted)] p-4 sm:p-6 md:p-7 pb-24 lg:pb-8">
           <div className="mx-auto w-full max-w-[1320px]">{children}</div>
         </main>
       </div>
 
-      {/* Mobile Floating Pill Tab Bar */}
+      {/* Mobile & Tablet Floating Pill Tab Bar */}
       <nav
         aria-label="Navigasi cepat mobile"
-        className="md:hidden fixed bottom-3 inset-x-3 z-40 flex items-center justify-around gap-1 rounded-full bg-[var(--card)]/95 backdrop-blur-md p-1.5 shadow-[var(--shadow-overlay)]"
+        className="lg:hidden fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[480px] z-40 flex items-center justify-around gap-1 rounded-full bg-[var(--card)]/95 backdrop-blur-md p-1.5 shadow-[var(--shadow-overlay)]"
       >
         {mobileTabs.map(tab => {
           const active =

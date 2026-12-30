@@ -236,8 +236,8 @@ export function LoginPage() {
 
   return (
     <div className="min-h-[100dvh] bg-[var(--background)] p-3 md:p-[14px] grid grid-cols-1 lg:grid-cols-12 gap-[14px]">
-      {/* Left Concentric-Ring Dark Forest Panel */}
-      <div className="lg:col-span-5 xl:col-span-6 fy-swirl !rounded-[26px] p-8 md:p-11 xl:p-14 flex flex-col justify-between">
+      {/* Left Concentric-Ring Dark Forest Panel (ordered below form on mobile so Login/Register is immediate) */}
+      <div className="order-2 lg:order-1 lg:col-span-5 xl:col-span-6 fy-swirl !rounded-[26px] p-6 sm:p-8 md:p-11 xl:p-14 flex flex-col justify-between">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <TakaLogoMark size={36} onDark />
@@ -312,18 +312,26 @@ export function LoginPage() {
         </div>
       </div>
 
-      {/* Right Calm Bento Well + Borderless Auth / Onboarding Card */}
-      <div className="lg:col-span-7 xl:col-span-6 rounded-[26px] bg-[var(--muted)] p-5 md:p-9 flex flex-col justify-between">
+      {/* Right Calm Bento Well + Borderless Auth / Onboarding Card (first on mobile) */}
+      <div className="order-1 lg:order-2 lg:col-span-7 xl:col-span-6 rounded-[26px] bg-[var(--muted)] p-4 sm:p-6 md:p-9 flex flex-col justify-between">
         <div className="flex items-center justify-between gap-3">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-3.5 py-2 text-[13px] font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors fy-focus-ring"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Beranda</span>
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-3.5 py-2 text-[13px] font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors fy-focus-ring"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Beranda</span>
+            </Link>
+            <div className="lg:hidden flex items-center gap-2 pl-1">
+              <TakaLogoMark size={26} />
+              <span className="text-[17px] font-semibold tracking-[-0.03em] text-[var(--foreground)]">
+                Taka
+              </span>
+            </div>
+          </div>
           <ThemeToggleButton
-            className="h-11 w-11 md:h-11 md:w-11"
+            className="h-10 w-10 sm:h-11 sm:w-11"
             iconClassName="h-[18px] w-[18px]"
           />
         </div>
