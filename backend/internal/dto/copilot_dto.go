@@ -15,23 +15,34 @@ type CopilotMetricChip struct {
 	Tone  string `json:"tone"` // "positive" | "warning" | "danger" | "neutral"
 }
 
-// CopilotAction offers a 1-click navigation or live simulation trigger from Copilot.
+// CopilotAction offers a 1-click navigation, live simulation, or modal trigger from Copilot.
 type CopilotAction struct {
-	Type  string `json:"type"` // "navigate" | "simulate"
+	Type  string `json:"type"` // "navigate" | "simulate" | "open_staff_modal"
 	Label string `json:"label"`
 	Path  string `json:"path"`
 }
 
+// CopilotProposedAction carries a validated, human-in-the-loop data mutation draft
+// proposed by Taka Copilot (strictly OWNER-only). Frontend renders a preview card
+// and executes the real REST API only after explicit 1-click user confirmation.
+type CopilotProposedAction struct {
+	Type    string         `json:"type"` // "create_ingredient" | "update_ingredient_price" | "update_fixed_cost" | "open_recipe_draft"
+	Title   string         `json:"title"`
+	Summary string         `json:"summary"`
+	Payload map[string]any `json:"payload"`
+}
+
 // CopilotResponse is returned by POST /api/v1/ai/copilot.
 type CopilotResponse struct {
-	Answer    string              `json:"answer"`
-	Bullets   []string            `json:"bullets"`
-	Mood      string              `json:"mood"`   // "happy" | "calm" | "alert" | "panic"
-	Source    string              `json:"source"` // "gemini" | "groq" | "local_analytics"
-	Model     string              `json:"model,omitempty"`
-	Metrics   []CopilotMetricChip `json:"metrics,omitempty"`
-	Actions   []CopilotAction     `json:"actions,omitempty"`
-	FollowUps []string            `json:"follow_ups,omitempty"`
+	Answer         string                 `json:"answer"`
+	Bullets        []string               `json:"bullets"`
+	Mood           string                 `json:"mood"`   // "happy" | "calm" | "alert" | "panic"
+	Source         string                 `json:"source"` // "gemini" | "groq" | "local_analytics"
+	Model          string                 `json:"model,omitempty"`
+	Metrics        []CopilotMetricChip    `json:"metrics,omitempty"`
+	Actions        []CopilotAction        `json:"actions,omitempty"`
+	ProposedAction *CopilotProposedAction `json:"proposed_action,omitempty"`
+	FollowUps      []string               `json:"follow_ups,omitempty"`
 }
 
 // YieldEstimateRequest validates POST /api/v1/ai/estimate-yield payloads.

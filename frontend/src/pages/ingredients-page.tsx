@@ -96,7 +96,12 @@ export function IngredientsPage() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 150);
-    return () => window.clearTimeout(timer);
+    const onMutated = () => void load();
+    window.addEventListener('taka:data-mutated', onMutated);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('taka:data-mutated', onMutated);
+    };
   }, [load]);
 
   const openCreate = () => {

@@ -320,3 +320,92 @@ func TestCopilotGroqPrimaryAndLocalFallback(t *testing.T) {
 		t.Errorf("expected local_analytics fallback when both providers fail, got %s", res.Source)
 	}
 }
+
+func TestCopilotInputDraftIntentsAndSystemGuide(t *testing.T) {
+	if got := ParseIDRNumber("3,5 juta"); got != 3500000 {
+		t.Errorf("ParseIDRNumber(3,5 juta) = %d, want 3500000", got)
+	}
+	if got := ParseIDRNumber("Rp 48.000"); got != 48000 {
+		t.Errorf("ParseIDRNumber(Rp 48.000) = %d, want 48000", got)
+	}
+	if got := ParseIDRNumber("25rb"); got != 25000 {
+		t.Errorf("ParseIDRNumber(25rb) = %d, want 25000", got)
+	}
+
+	recipes := &stubRecipeReader{}
+	svc := NewCopilotService(recipes, &stubIngredientReader{}, &stubSimulator{}, CopilotAIConfig{})
+
+	// 1. Create ingredient with automatic yield estimation
+	r1, err := svc.Ask(context.Background(), 1, model.RoleOwner, dto.CopilotRequest{
+		Query: "Tambah bahan Udang Segar 1 kg harga 95000",
+	})
+	if err != nil {
+		t.Fatalf("create ingredient prompt error: %v", err)
+	}
+	if r1.ProposedAction == nil || r1.ProposedAction.Type != "create_ingredient" {
+		t.Fatalf("expected create_ingredient proposed action, got %+v", r1.ProposedAction)
+	}
+	if asString(r1.ProposedAction.Payload["name"]) != "Udang Segar" || asInt64(r1.ProposedAction.Payload["current_price_idr"]) != 95000 || asFloat64(r1.ProposedAction.Payload["yield_pct"]) != 65 {
+		t.Errorf("unexpected create_ingredient payload: %+v", r1.ProposedAction.Payload)
+	}
+
+	// 2. Update existing ingredient price
+	r2, err := svc.Ask(context.Background(), 1, model.RoleOwner, dto.CopilotRequest{
+		Query: "Update harga Cabai Rawit Merah jadi 75.000",
+	})
+	if err != nil {
+		t.Fatalf("update price prompt error: %v", err)
+	}
+	if r2.ProposedAction == nil || r2.ProposedAction.Type != "update_ingredient_price" {
+		t.Fatalf("expected update_ingredient_price action, got %+v", r2.ProposedAction)
+	}
+	if asInt64(r2.ProposedAction.Payload["ingredient_id"]) != 3 || asInt64(r2.ProposedAction.Payload["new_price_idr"]) != 75000 {
+		t.Errorf("unexpected update_ingredient_price payload: %+v", r2.ProposedAction.Payload)
+	}
+
+	// 3. Update monthly fixed cost
+	r3, err := svc.Ask(context.Background(), 1, model.RoleOwner, dto.CopilotRequest{
+		Query: "Atur biaya tetap bulanan jadi 3,5 juta",
+	})
+	if err != nil {
+		t.Fatalf("fixed cost prompt error: %v", err)
+	}
+	if r3.ProposedAction == nil || r3.ProposedAction.Type != "update_fixed_cost" || asInt64(r3.ProposedAction.Payload["monthly_fixed_cost_idr"]) != 3500000 {
+		t.Fatalf("unexpected update_fixed_cost action: %+v", r3.ProposedAction)
+	}
+
+	// 4. Open pre-filled recipe draft
+	r4, err := svc.Ask(context.Background(), 1, model.RoleOwner, dto.CopilotRequest{
+		Query: "Buat resep Es Teh Manis harga jual 6000 kemasan 500",
+	})
+	if err != nil {
+		t.Fatalf("recipe draft prompt error: %v", err)
+	}
+	if r4.ProposedAction == nil || r4.ProposedAction.Type != "open_recipe_draft" || asString(r4.ProposedAction.Payload["category"]) != "Minuman" {
+		t.Fatalf("unexpected open_recipe_draft action: %+v", r4.ProposedAction)
+	}
+
+	// 5. System guide: how to add kitchen staff returns open_staff_modal action
+	r5, err := svc.Ask(context.Background(), 1, model.RoleOwner, dto.CopilotRequest{
+		Query: "Gimana cara tambah staf dapur?",
+	})
+	if err != nil {
+		t.Fatalf("system guide prompt error: %v", err)
+	}
+	if len(r5.Actions) == 0 || r5.Actions[0].Type != "open_staff_modal" {
+		t.Errorf("expected open_staff_modal action, got %+v", r5.Actions)
+	}
+
+	// 6. SECURITY: STAFF cannot trigger any write/input action or read owner data
+	recipesStaffCheck := &stubRecipeReader{}
+	svcStaff := NewCopilotService(recipesStaffCheck, &stubIngredientReader{}, &stubSimulator{}, CopilotAIConfig{})
+	rStaff, err := svcStaff.Ask(context.Background(), 1, model.RoleStaff, dto.CopilotRequest{
+		Query: "Tambah bahan Udang Segar 1 kg harga 95000",
+	})
+	if err != nil {
+		t.Fatalf("staff write attempt error: %v", err)
+	}
+	if recipesStaffCheck.ownerCalls != 0 || rStaff.ProposedAction != nil {
+		t.Fatalf("SECURITY VIOLATION: staff got proposed_action=%+v ownerCalls=%d", rStaff.ProposedAction, recipesStaffCheck.ownerCalls)
+	}
+}

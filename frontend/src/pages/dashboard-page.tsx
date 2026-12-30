@@ -124,6 +124,9 @@ export function DashboardPage() {
 
   useEffect(() => {
     void loadAll();
+    const onMutated = () => void loadAll();
+    window.addEventListener('taka:data-mutated', onMutated);
+    return () => window.removeEventListener('taka:data-mutated', onMutated);
   }, [loadAll]);
 
   const kpis = useMemo(() => {

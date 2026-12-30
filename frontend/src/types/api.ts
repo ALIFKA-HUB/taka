@@ -241,9 +241,16 @@ export interface CopilotMetricChip {
 }
 
 export interface CopilotAction {
-  type: 'navigate' | 'simulate';
+  type: 'navigate' | 'simulate' | 'open_staff_modal';
   label: string;
   path: string;
+}
+
+export interface CopilotProposedAction {
+  type: 'create_ingredient' | 'update_ingredient_price' | 'update_fixed_cost' | 'open_recipe_draft';
+  title: string;
+  summary: string;
+  payload: Record<string, unknown>;
 }
 
 export interface CopilotResponse {
@@ -254,6 +261,7 @@ export interface CopilotResponse {
   model?: string;
   metrics?: CopilotMetricChip[];
   actions?: CopilotAction[];
+  proposed_action?: CopilotProposedAction;
   follow_ups?: string[];
 }
 

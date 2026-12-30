@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -77,6 +77,7 @@ function classifyStatus(marginPct: number): MarginStatus {
 
 export function RecipeDetailPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const isNew = !id || id === 'new';
   const recipeId = isNew ? null : Number(id);
   const navigate = useNavigate();
@@ -141,17 +142,32 @@ export function RecipeDetailPage() {
                   }))
                 : [{ ingredient_id: ings[0]?.id ?? 0, usage_qty: 100, prep_note: '' }],
           });
-        } else if (ings.length > 0) {
+        } else {
+          const draftName = searchParams.get('name') ?? '';
+          const draftCategory = searchParams.get('category') || 'Makanan';
+          const draftPrice = Number(searchParams.get('price')) || 20000;
+          const draftPackaging =
+            searchParams.get('packaging') !== null ? Number(searchParams.get('packaging')) : 1200;
+          const draftOverhead =
+            searchParams.get('overhead') !== null ? Number(searchParams.get('overhead')) : 1000;
+          const draftTarget = Number(searchParams.get('target')) || 30;
           reset({
-            name: '',
-            category: 'Makanan',
-            selling_price_idr: 20000,
-            packaging_cost_idr: 1200,
-            overhead_cost_idr: 1000,
-            target_margin_pct: 30,
+            name: draftName,
+            category: draftCategory,
+            selling_price_idr: draftPrice > 0 ? draftPrice : 20000,
+            packaging_cost_idr:
+              Number.isFinite(draftPackaging) && draftPackaging >= 0 ? draftPackaging : 1200,
+            overhead_cost_idr:
+              Number.isFinite(draftOverhead) && draftOverhead >= 0 ? draftOverhead : 1000,
+            target_margin_pct: draftTarget >= 1 && draftTarget <= 90 ? draftTarget : 30,
             kitchen_notes: '',
-            items: [{ ingredient_id: ings[0].id, usage_qty: 100, prep_note: '' }],
+            items: [{ ingredient_id: ings[0]?.id ?? 0, usage_qty: 100, prep_note: '' }],
           });
+          if (draftName) {
+            toast.info(
+              `Draft "${draftName}" dari Taka Copilot siap! Tinggal pilih bahan baku & takarannya.`
+            );
+          }
         }
       } catch (err) {
         toast.error(err instanceof ApiError ? err.message : 'Gagal memuat data resep.');
@@ -164,7 +180,7 @@ export function RecipeDetailPage() {
     return () => {
       mounted = false;
     };
-  }, [isNew, recipeId, reset, navigate]);
+  }, [isNew, recipeId, reset, navigate, searchParams]);
 
   const ingredientMap = useMemo(() => new Map(ingredients.map(i => [i.id, i])), [ingredients]);
   const watchedValues = watch();

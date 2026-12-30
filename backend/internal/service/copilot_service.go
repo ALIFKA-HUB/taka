@@ -164,7 +164,9 @@ var (
 	staffBlockedKeys = []string{
 		"hpp", "margin", "laba", "untung", "rugi", "profit", "modal", "bep",
 		"biaya", "harga beli", "harga pokok", "omzet", "price shock", "shock",
-		"sensitif", "keuangan", "finansial",
+		"sensitif", "keuangan", "finansial", "tambah bahan", "update harga",
+		"ubah harga", "ganti harga", "buat resep", "bikin resep", "tim dapur",
+		"staf dapur",
 	}
 )
 
@@ -294,7 +296,10 @@ func (s *CopilotService) askStaff(ctx context.Context, workspaceID int64, query 
 		return nil, err
 	}
 
-	fallback := buildStaffFallback(query, staffRecipes)
+	fallback := buildSystemGuideFallback(query, true)
+	if fallback == nil {
+		fallback = buildStaffFallback(query, staffRecipes)
+	}
 	if !s.hasAnyLLMProvider() {
 		return fallback, nil
 	}
@@ -303,7 +308,7 @@ func (s *CopilotService) askStaff(ctx context.Context, workspaceID int64, query 
 	ctxJSON, _ := json.Marshal(staffRecipes)
 	prompt := fmt.Sprintf(
 		`Kamu adalah Taka, maskot asisten dapur (Mode STAFF, READ-ONLY).
-ATURAN KERAS: Jangan pernah menyebut atau mengarang angka HPP, biaya bahan, atau margin. Fokus hanya pada takaran bersih (usage_qty), berat mentah gudang (raw_qty_per_portion), batch scaling, dan SOP dapur.
+ATURAN KERAS: Jangan pernah menyebut atau mengarang angka HPP, biaya bahan, atau margin, dan jangan pernah menawarkan aksi ubah/tambah data. Fokus hanya pada takaran bersih (usage_qty), berat mentah gudang (raw_qty_per_portion), hitung ulang porsi (1x-500x), SOP dapur, dan cara pakai Mode Dapur.
 Data resep dapur saat ini (JSON): %s
 Pertanyaan staf: %q
 Balas HANYA JSON valid:
@@ -312,7 +317,7 @@ Balas HANYA JSON valid:
 		query,
 	)
 
-	if enriched := s.tryEnrichWithLLM(ctx, prompt, fallback); enriched != nil {
+	if enriched := s.tryEnrichWithLLM(ctx, prompt, fallback, nil, false); enriched != nil {
 		return enriched, nil
 	}
 	return fallback, nil
@@ -332,10 +337,13 @@ func (s *CopilotService) askOwner(ctx context.Context, workspaceID int64, query 
 		return nil, err
 	}
 
-	// Detect natural-language price-shock scenario or inherit active Simulator shocks.
+	// 1. Check for explicit data-entry / mutation draft intent first (Human-in-the-Loop).
+	parsedAction := ParseInputActionIntent(query, ingredients)
+
+	// 2. Detect natural-language price-shock scenario or inherit active Simulator shocks.
 	parsedShocks := ParseShockIntent(query, ingredients)
 	shocksToRun := parsedShocks
-	if len(shocksToRun) == 0 && len(req.ActiveShocks) > 0 {
+	if len(shocksToRun) == 0 && len(req.ActiveShocks) > 0 && parsedAction == nil {
 		shocksToRun = req.ActiveShocks
 	}
 
@@ -347,17 +355,34 @@ func (s *CopilotService) askOwner(ctx context.Context, workspaceID int64, query 
 		}
 	}
 
-	fallback := buildOwnerFallback(query, recipes, ingredients, sensitivity, parsedShocks, simResult, req.RecipeID)
+	var fallback *dto.CopilotResponse
+	if parsedAction != nil {
+		fallback = buildProposedActionResponse(parsedAction)
+	} else if guideResp := buildSystemGuideFallback(query, false); guideResp != nil {
+		fallback = guideResp
+	} else {
+		fallback = buildOwnerFallback(query, recipes, ingredients, sensitivity, parsedShocks, simResult, req.RecipeID)
+	}
 	if !s.hasAnyLLMProvider() {
 		return fallback, nil
 	}
 
 	// Build a compact, strictly grounded snapshot of live PostgreSQL calculations for the LLM.
+	compactIngredients := make([]map[string]any, 0, len(ingredients))
+	for _, ing := range ingredients {
+		compactIngredients = append(compactIngredients, map[string]any{
+			"id":    ing.ID,
+			"name":  ing.Name,
+			"unit":  ing.PurchaseUnit,
+			"price": ing.CurrentPriceIDR,
+			"yield": ing.YieldPct,
+		})
+	}
 	snapshot := map[string]any{
-		"context_page":     req.ContextPage,
-		"recipes":          recipes,
-		"top_sensitivity":  trimSensitivity(sensitivity, 5),
-		"ingredients_used": len(ingredients),
+		"context_page":    req.ContextPage,
+		"recipes":         recipes,
+		"ingredients":     compactIngredients,
+		"top_sensitivity": trimSensitivity(sensitivity, 5),
 	}
 	if simResult != nil {
 		snapshot["live_simulation"] = simResult
@@ -368,31 +393,44 @@ func (s *CopilotService) askOwner(ctx context.Context, workspaceID int64, query 
 	ctxJSON, _ := json.Marshal(snapshot)
 
 	prompt := fmt.Sprintf(
-		`Kamu adalah Taka, maskot asisten intelijen margin kuliner UMKM Indonesia.
-Gunakan HANYA angka aktual dari data JSON database di bawah (jangan mengarang angka HPP, margin, atau BEP). Berikan jawaban taktis, ringkas, langsung ke solusi bisnis (harga kelipatan Rp500, bundling minuman margin tinggi, efisiensi gramasi, atau kontrol susut masak).
+		`Kamu adalah Taka, maskot asisten pintar usaha kuliner UMKM Indonesia yang mengerti penuh cara kerja aplikasi Taka.
+%s
+ATURAN:
+- Gunakan bahasa Indonesia sehari-hari yang ramah & mudah dipahami pemilik UMKM.
+- Gunakan HANYA angka aktual dari data JSON database di bawah (jangan mengarang angka HPP, margin, atau BEP).
+- Jika pemilik bertanya cara pakai aplikasi, jelaskan langkah jelasnya sesuai PETA SISTEM di atas.
+- Jika pemilik meminta menambah bahan, mengubah harga bahan, mengubah biaya tetap bulanan, atau membuat draft resep baru, isi "proposed_action" agar muncul kartu konfirmasi 1-klik.
 Data aktual workspace (JSON): %s
 Pertanyaan pemilik usaha: %q
 Balas HANYA JSON valid:
-{"answer":"1-2 kalimat ringkas bahasa Indonesia dengan angka persis dari data","bullets":["poin taktis 1","poin taktis 2","poin taktis 3"],"mood":"happy|calm|alert|panic"}`,
+{"answer":"1-2 kalimat ringkas bahasa Indonesia","bullets":["poin 1","poin 2","poin 3"],"mood":"happy|calm|alert|panic","proposed_action":null}`,
+		takaSystemManualPrompt,
 		string(ctxJSON),
 		query,
 	)
 
-	if enriched := s.tryEnrichWithLLM(ctx, prompt, fallback); enriched != nil {
+	if enriched := s.tryEnrichWithLLM(ctx, prompt, fallback, ingredients, true); enriched != nil {
 		return enriched, nil
 	}
 	return fallback, nil
 }
 
-func (s *CopilotService) tryEnrichWithLLM(ctx context.Context, prompt string, base *dto.CopilotResponse) *dto.CopilotResponse {
+func (s *CopilotService) tryEnrichWithLLM(
+	ctx context.Context,
+	prompt string,
+	base *dto.CopilotResponse,
+	ingredients []dto.IngredientDTO,
+	allowActions bool,
+) *dto.CopilotResponse {
 	raw, source, modelName, err := s.callLLMJSON(ctx, prompt)
 	if err != nil {
 		return nil
 	}
 	var parsed struct {
-		Answer  string   `json:"answer"`
-		Bullets []string `json:"bullets"`
-		Mood    string   `json:"mood"`
+		Answer         string                     `json:"answer"`
+		Bullets        []string                   `json:"bullets"`
+		Mood           string                     `json:"mood"`
+		ProposedAction *dto.CopilotProposedAction `json:"proposed_action"`
 	}
 	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
 		return nil
@@ -420,6 +458,13 @@ func (s *CopilotService) tryEnrichWithLLM(ctx context.Context, prompt string, ba
 	switch parsed.Mood {
 	case "happy", "calm", "alert", "panic":
 		out.Mood = parsed.Mood
+	}
+	if allowActions {
+		if sanitized := SanitizeProposedAction(parsed.ProposedAction, ingredients); sanitized != nil {
+			out.ProposedAction = sanitized
+		}
+	} else {
+		out.ProposedAction = nil
 	}
 	out.Source = source
 	out.Model = modelName
