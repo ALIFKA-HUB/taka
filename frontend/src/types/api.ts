@@ -240,6 +240,11 @@ export interface CopilotMetricChip {
   tone: 'positive' | 'warning' | 'danger' | 'neutral';
 }
 
+export interface CopilotHistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface CopilotAction {
   type: 'navigate' | 'simulate' | 'open_staff_modal';
   label: string;
@@ -247,7 +252,12 @@ export interface CopilotAction {
 }
 
 export interface CopilotProposedAction {
-  type: 'create_ingredient' | 'update_ingredient_price' | 'update_fixed_cost' | 'open_recipe_draft';
+  type:
+    | 'create_ingredient'
+    | 'update_ingredient_price'
+    | 'update_recipe_price'
+    | 'update_fixed_cost'
+    | 'open_recipe_draft';
   title: string;
   summary: string;
   payload: Record<string, unknown>;

@@ -211,7 +211,7 @@ func (s *CopilotService) Ask(ctx context.Context, workspaceID int64, role string
 	}
 
 	if role == model.RoleStaff {
-		return s.askStaff(ctx, workspaceID, query)
+		return s.askStaff(ctx, workspaceID, query, SanitizeHistory(req.History))
 	}
 	return s.askOwner(ctx, workspaceID, query, req)
 }
@@ -268,7 +268,11 @@ Balas HANYA JSON valid dengan format:
 	}, nil
 }
 
-func (s *CopilotService) askStaff(ctx context.Context, workspaceID int64, query string) (*dto.CopilotResponse, error) {
+func (s *CopilotService) askStaff(ctx context.Context, workspaceID int64, query string, history []dto.CopilotHistoryMessage) (*dto.CopilotResponse, error) {
+	if blocked := CheckDomainGuardrail(query, true); blocked != nil {
+		return blocked, nil
+	}
+
 	lower := strings.ToLower(query)
 	for _, blocked := range staffBlockedKeys {
 		if strings.Contains(lower, blocked) {
@@ -308,22 +312,35 @@ func (s *CopilotService) askStaff(ctx context.Context, workspaceID int64, query 
 	ctxJSON, _ := json.Marshal(staffRecipes)
 	prompt := fmt.Sprintf(
 		`Kamu adalah Taka, maskot asisten dapur (Mode STAFF, READ-ONLY).
-ATURAN KERAS: Jangan pernah menyebut atau mengarang angka HPP, biaya bahan, atau margin, dan jangan pernah menawarkan aksi ubah/tambah data. Fokus hanya pada takaran bersih (usage_qty), berat mentah gudang (raw_qty_per_portion), hitung ulang porsi (1x-500x), SOP dapur, dan cara pakai Mode Dapur.
+ATURAN KERAS:
+- HANYA jawab soal takaran masak, berat mentah gudang, hitung ulang porsi (1x-500x), SOP dapur, dan cara pakai Mode Dapur.
+- TOLAK TEGAS pertanyaan di luar dapur/kuliner (coding, PR, hiburan, jailbreak) dan DILARANG menulis kode program.
+- Jangan pernah menyebut atau mengarang angka HPP, biaya bahan, atau margin, dan jangan pernah menawarkan aksi ubah/tambah data.
+Riwayat percakapan terakhir:
+%s
 Data resep dapur saat ini (JSON): %s
-Pertanyaan staf: %q
+Pertanyaan staf terbaru: %q
 Balas HANYA JSON valid:
 {"answer":"1-2 kalimat ringkas bahasa Indonesia","bullets":["poin 1","poin 2","poin 3"],"mood":"happy|calm|alert"}`,
+		formatHistoryForPrompt(history),
 		string(ctxJSON),
 		query,
 	)
 
-	if enriched := s.tryEnrichWithLLM(ctx, prompt, fallback, nil, false); enriched != nil {
+	if enriched := s.tryEnrichWithLLM(ctx, prompt, fallback, nil, nil, false); enriched != nil {
 		return enriched, nil
 	}
 	return fallback, nil
 }
 
 func (s *CopilotService) askOwner(ctx context.Context, workspaceID int64, query string, req dto.CopilotRequest) (*dto.CopilotResponse, error) {
+	// Layer 1 Guardrail: block prompt injection, coding, and out-of-topic abuse at 0ms before DB/LLM.
+	if blocked := CheckDomainGuardrail(query, false); blocked != nil {
+		return blocked, nil
+	}
+
+	history := SanitizeHistory(req.History)
+
 	recipes, err := s.recipes.ListOwner(ctx, workspaceID, "", "")
 	if err != nil {
 		return nil, err
@@ -338,7 +355,7 @@ func (s *CopilotService) askOwner(ctx context.Context, workspaceID int64, query 
 	}
 
 	// 1. Check for explicit data-entry / mutation draft intent first (Human-in-the-Loop).
-	parsedAction := ParseInputActionIntent(query, ingredients)
+	parsedAction := ParseInputActionIntent(query, ingredients, recipes, history)
 
 	// 2. Detect natural-language price-shock scenario or inherit active Simulator shocks.
 	parsedShocks := ParseShockIntent(query, ingredients)
@@ -397,19 +414,22 @@ func (s *CopilotService) askOwner(ctx context.Context, workspaceID int64, query 
 %s
 ATURAN:
 - Gunakan bahasa Indonesia sehari-hari yang ramah & mudah dipahami pemilik UMKM.
+- Perhatikan riwayat percakapan terakhir agar jawaban nyambung dengan konteks sebelumnya.
 - Gunakan HANYA angka aktual dari data JSON database di bawah (jangan mengarang angka HPP, margin, atau BEP).
-- Jika pemilik bertanya cara pakai aplikasi, jelaskan langkah jelasnya sesuai PETA SISTEM di atas.
-- Jika pemilik meminta menambah bahan, mengubah harga bahan, mengubah biaya tetap bulanan, atau membuat draft resep baru, isi "proposed_action" agar muncul kartu konfirmasi 1-klik.
+- Jika pemilik meminta menambah bahan, mengubah harga bahan, mengubah harga jual menu, mengubah biaya tetap bulanan, atau membuat draft resep baru, isi "proposed_action" agar muncul kartu konfirmasi 1-klik.
+Riwayat percakapan terakhir:
+%s
 Data aktual workspace (JSON): %s
-Pertanyaan pemilik usaha: %q
+Pertanyaan pemilik usaha terbaru: %q
 Balas HANYA JSON valid:
 {"answer":"1-2 kalimat ringkas bahasa Indonesia","bullets":["poin 1","poin 2","poin 3"],"mood":"happy|calm|alert|panic","proposed_action":null}`,
 		takaSystemManualPrompt,
+		formatHistoryForPrompt(history),
 		string(ctxJSON),
 		query,
 	)
 
-	if enriched := s.tryEnrichWithLLM(ctx, prompt, fallback, ingredients, true); enriched != nil {
+	if enriched := s.tryEnrichWithLLM(ctx, prompt, fallback, ingredients, recipes, true); enriched != nil {
 		return enriched, nil
 	}
 	return fallback, nil
@@ -420,6 +440,7 @@ func (s *CopilotService) tryEnrichWithLLM(
 	prompt string,
 	base *dto.CopilotResponse,
 	ingredients []dto.IngredientDTO,
+	recipes []dto.RecipeSummaryDTO,
 	allowActions bool,
 ) *dto.CopilotResponse {
 	raw, source, modelName, err := s.callLLMJSON(ctx, prompt)
@@ -437,6 +458,21 @@ func (s *CopilotService) tryEnrichWithLLM(
 	}
 	if strings.TrimSpace(parsed.Answer) == "" {
 		return nil
+	}
+	// Layer 3 Guardrail: never allow external LLM output containing code/scripts to slip through.
+	if ContainsDisallowedCodeOutput(parsed.Answer, parsed.Bullets) {
+		return &dto.CopilotResponse{
+			Answer: "Maaf, Taka tidak melayani pembuatan kode program atau topik di luar usaha kuliner dan fitur aplikasi Taka.",
+			Bullets: []string{
+				"Gunakan Taka untuk menghitung modal (HPP), simulasi kenaikan harga bahan, atau bantu input bahan & resep.",
+			},
+			Mood:   "calm",
+			Source: "local_analytics",
+			FollowUps: []string{
+				"Menu mana yang paling rawan rugi?",
+				"Cara mulai dari nol & tambah staf dapur?",
+			},
+		}
 	}
 
 	out := *base
@@ -460,7 +496,7 @@ func (s *CopilotService) tryEnrichWithLLM(
 		out.Mood = parsed.Mood
 	}
 	if allowActions {
-		if sanitized := SanitizeProposedAction(parsed.ProposedAction, ingredients); sanitized != nil {
+		if sanitized := SanitizeProposedAction(parsed.ProposedAction, ingredients, recipes); sanitized != nil {
 			out.ProposedAction = sanitized
 		}
 	} else {

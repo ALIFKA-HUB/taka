@@ -1,11 +1,18 @@
 package dto
 
+// CopilotHistoryMessage carries a prior chat turn for multi-turn conversation grounding.
+type CopilotHistoryMessage struct {
+	Role    string `json:"role"`    // "user" | "assistant"
+	Content string `json:"content"` // concise message summary
+}
+
 // CopilotRequest validates POST /api/v1/ai/copilot payloads.
 type CopilotRequest struct {
-	Query        string       `json:"query"`
-	ContextPage  string       `json:"context_page,omitempty"`
-	ActiveShocks []ShockEntry `json:"active_shocks,omitempty"`
-	RecipeID     *int64       `json:"recipe_id,omitempty"`
+	Query        string                  `json:"query"`
+	ContextPage  string                  `json:"context_page,omitempty"`
+	ActiveShocks []ShockEntry            `json:"active_shocks,omitempty"`
+	RecipeID     *int64                  `json:"recipe_id,omitempty"`
+	History      []CopilotHistoryMessage `json:"history,omitempty"`
 }
 
 // CopilotMetricChip surfaces one grounded database KPI next to Taka's answer.
@@ -26,7 +33,7 @@ type CopilotAction struct {
 // proposed by Taka Copilot (strictly OWNER-only). Frontend renders a preview card
 // and executes the real REST API only after explicit 1-click user confirmation.
 type CopilotProposedAction struct {
-	Type    string         `json:"type"` // "create_ingredient" | "update_ingredient_price" | "update_fixed_cost" | "open_recipe_draft"
+	Type    string         `json:"type"` // "create_ingredient" | "update_ingredient_price" | "update_recipe_price" | "update_fixed_cost" | "open_recipe_draft"
 	Title   string         `json:"title"`
 	Summary string         `json:"summary"`
 	Payload map[string]any `json:"payload"`

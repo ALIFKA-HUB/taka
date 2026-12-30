@@ -1,11 +1,17 @@
 import { apiRequest } from '@/lib/api-client';
-import type { CopilotResponse, ShockEntry, YieldEstimateResponse } from '@/types/api';
+import type {
+  CopilotHistoryMessage,
+  CopilotResponse,
+  ShockEntry,
+  YieldEstimateResponse,
+} from '@/types/api';
 
 export interface AskCopilotPayload {
   query: string;
   context_page?: string;
   active_shocks?: ShockEntry[];
   recipe_id?: number;
+  history?: CopilotHistoryMessage[];
 }
 
 export function askTakaCopilot(payload: AskCopilotPayload): Promise<CopilotResponse> {
