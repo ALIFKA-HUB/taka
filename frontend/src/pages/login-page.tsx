@@ -142,7 +142,7 @@ export function LoginPage() {
         </motion.div>
 
         <div className="text-[12.5px] text-[#b9d4c3]/80">
-          Golang (Gin + Raw SQL PostgreSQL) · Hybrid Gemini Copilot · HttpOnly Cookie
+          Golang (Gin + Raw SQL PostgreSQL) · Dual-AI Copilot (Gemini + Groq) · HttpOnly Cookie
         </div>
       </div>
 

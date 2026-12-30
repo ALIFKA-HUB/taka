@@ -111,14 +111,12 @@ export function TakaMascot({
       }
       className={cn('relative block shrink-0 select-none', className)}
     >
-      {frameless && (
-        <svg width="0" height="0" className="absolute" aria-hidden="true">
-          <clipPath id={clipId} clipPathUnits="objectBoundingBox" transform="scale(0.00260417)">
-            <path d="M185 123L184 71Q184 64 192 64Q201 64 199 73L200 123C250 147 317 265 243 306Q255 331 229 327Q212 328 210 316H174Q170 331 143 327Q132 326 141 307C67 265 134 147 185 123Z" />
-            <path d={SCALE_OUTLINE[mood === 'calm' ? 'happy' : mood]} />
-          </clipPath>
-        </svg>
-      )}
+      <svg width="0" height="0" className="absolute" aria-hidden="true">
+        <clipPath id={clipId} clipPathUnits="objectBoundingBox" transform="scale(0.00260417)">
+          <path d="M185 123L184 71Q184 64 192 64Q201 64 199 73L200 123C250 147 317 265 243 306Q255 331 229 327Q212 328 210 316H174Q170 331 143 327Q132 326 141 307C67 265 134 147 185 123Z" />
+          <path d={SCALE_OUTLINE[mood === 'calm' ? 'happy' : mood]} />
+        </clipPath>
+      </svg>
       <motion.span
         tabIndex={frameless ? undefined : -1}
         whileHover={prefersReduced || frameless ? undefined : { scale: 1.1, rotate: -6 }}
@@ -126,7 +124,11 @@ export function TakaMascot({
         transition={{ type: 'spring', stiffness: 420, damping: 18 }}
         className={cn(
           'block size-full',
-          !frameless && 'overflow-hidden rounded-[28%] bg-[#e6efe9]',
+          !frameless &&
+            cn(
+              'overflow-hidden rounded-[28%]',
+              onDark ? 'bg-[#0d3521]' : 'bg-[#e6efe9] dark:bg-[#102b1d]'
+            ),
           !frameless && ringClass
         )}
       >
@@ -136,7 +138,7 @@ export function TakaMascot({
           width={size}
           height={size}
           draggable={false}
-          style={frameless ? { clipPath: `url(#${clipId})` } : undefined}
+          style={{ clipPath: `url(#${clipId})` }}
           className={cn('size-full object-cover', frameless ? 'scale-[1.24]' : 'scale-[1.18]')}
         />
       </motion.span>

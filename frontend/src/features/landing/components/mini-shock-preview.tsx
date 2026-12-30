@@ -11,14 +11,16 @@ interface MiniShockPreviewProps {
   demoLoading: boolean;
 }
 
-// Calibrated to the live seeded menu "Nasi Ayam Geprek Sambal Rawit" (Rp 17.500)
+// Calibrated 100% to live Neon PostgreSQL seeded menu "Nasi Ayam Geprek Sambal Rawit" (Rp 17.500)
 const MENU_SELLING_PRICE = 17500;
 const TARGET_MARGIN_PCT = 30;
-const BASE_CHICKEN_COST = 6300; // 120g EP @ Rp 42.000/kg, yield 80% -> 150g AP
-const BASE_CHILI_COST = 1765; // 25g EP @ Rp 60.000/kg, yield 85% -> 29.4g AP
-const BASE_OTHER_COST = 4150; // Beras 100g + minyak 40ml + kemasan + overhead
-const BASE_HPP = BASE_CHICKEN_COST + BASE_CHILI_COST + BASE_OTHER_COST; // Rp 12.215
-const BASE_MARGIN_PCT = ((MENU_SELLING_PRICE - BASE_HPP) / MENU_SELLING_PRICE) * 100; // 30.2%
+const BASE_CHICKEN_PRICE_PER_KG = 48000;
+const BASE_CHILI_PRICE_PER_KG = 60000;
+const BASE_CHICKEN_COST = (120 * BASE_CHICKEN_PRICE_PER_KG) / 800; // Rp 7.200 (120g EP @ Rp 48.000/kg, yield 80%)
+const BASE_CHILI_COST = (25 * BASE_CHILI_PRICE_PER_KG) / 850; // Rp 1.764,71 (25g EP @ Rp 60.000/kg, yield 85%)
+const BASE_OTHER_COST = 4600; // Beras 100g (Rp 1.600) + minyak 40ml (Rp 800) + kemasan (Rp 1.200) + overhead (Rp 1.000)
+const BASE_HPP = Math.round(BASE_CHICKEN_COST + BASE_CHILI_COST + BASE_OTHER_COST); // Rp 13.565
+const BASE_MARGIN_PCT = ((MENU_SELLING_PRICE - BASE_HPP) / MENU_SELLING_PRICE) * 100; // 22.49% (WASPADA)
 
 function classifyMargin(pct: number): MarginStatus {
   if (pct <= 0) return 'RUGI';
@@ -35,7 +37,7 @@ function sliderColorFor(pct: number): string {
 
 export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPreviewProps) {
   const [ayamShock, setAyamShock] = useState(25);
-  const [cabaiShock, setCabaiShock] = useState(40);
+  const [cabaiShock, setCabaiShock] = useState(80);
   const [trickSignal, setTrickSignal] = useState<{ id: number; trick?: TakaTrick } | null>(null);
   const trickSeq = useRef(0);
 
@@ -76,7 +78,9 @@ export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPrevi
       status === 'SEHAT'
         ? 'Margin Nasi Ayam Geprek masih aman di atas target 30%. Belum perlu penyesuaian harga.'
         : gramasiFeasible
-          ? `Margin turun ${Math.abs(deltaPP).toFixed(1)} pp. Naikkan harga ke ${formatIDR(recommendedPrice)} atau kurangi fillet ayam ke ${recommendedChickenGrams} g.`
+          ? deltaPP < -0.05
+            ? `Margin turun ${Math.abs(deltaPP).toFixed(1)} pp. Naikkan harga ke ${formatIDR(recommendedPrice)} atau kurangi fillet ayam ke ${recommendedChickenGrams} g.`
+            : `Pada harga pasar saat ini (ayam Rp 48.000/kg), margin masih di bawah target 30%. Naikkan harga ke ${formatIDR(recommendedPrice)} atau efisienkan fillet ke ${recommendedChickenGrams} g.`
           : `Lonjakan terlalu tinggi untuk dipangkas lewat porsi saja. Disarankan Opsi A: sesuaikan harga jual ke ${formatIDR(recommendedPrice)} (+${formatIDR(priceIncrease)}).`;
 
     return {
@@ -129,12 +133,12 @@ export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPrevi
             type="button"
             onClick={() => {
               setAyamShock(25);
-              setCabaiShock(40);
+              setCabaiShock(80);
               nudgeMascot('weigh-check');
             }}
             className="rounded-full bg-[var(--lp-mint-soft)] px-3 py-1.5 text-[12px] font-semibold text-[#05663a] dark:text-[#7bd93a] hover:brightness-95 transition-[filter] cursor-pointer fy-focus-ring"
           >
-            Ayam +25% · Cabai +40%
+            Ayam +25% · Cabai +80%
           </button>
           <button
             type="button"
@@ -222,8 +226,12 @@ export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPrevi
                   className="takar-slider w-full"
                 />
                 <div className="mt-1.5 flex justify-between font-mono text-[11px] text-[var(--lp-fg-faint)] num-tabular">
-                  <span>Rp 42.000/kg</span>
-                  <span>Simulasi: {formatIDR(Math.round(42000 * (1 + ayamShock / 100)))}/kg</span>
+                  <span>Rp 48.000/kg</span>
+                  <span>
+                    Simulasi:{' '}
+                    {formatIDR(Math.round(BASE_CHICKEN_PRICE_PER_KG * (1 + ayamShock / 100)))}
+                    /kg
+                  </span>
                 </div>
               </div>
 
@@ -329,7 +337,9 @@ export function MiniShockPreview({ onTryOwnerDemo, demoLoading }: MiniShockPrevi
                   {formatPct(calc.simMarginPct)}
                 </p>
                 <p className="mt-1 font-mono text-[11px] text-[var(--lp-fg-faint)] num-tabular">
-                  {calc.deltaPP === 0 ? 'Target tercapai' : formatDeltaPP(calc.deltaPP)}
+                  {Math.abs(calc.deltaPP) < 0.05
+                    ? 'Sesuai katalog DB (Waspada)'
+                    : formatDeltaPP(calc.deltaPP)}
                 </p>
               </div>
 

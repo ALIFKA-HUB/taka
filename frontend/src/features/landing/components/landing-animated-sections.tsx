@@ -236,7 +236,7 @@ function YieldStage() {
         </span>
         <div>
           <p className="text-sm font-bold">Dada Ayam Fillet</p>
-          <p className={cn(muted, 'mt-0.5 font-mono text-xs')}>Rp 42.000/kg</p>
+          <p className={cn(muted, 'mt-0.5 font-mono text-xs')}>Rp 48.000/kg</p>
         </div>
         <CircleCheck aria-hidden className={cn(accent, 'ml-auto')} size={18} />
       </div>
@@ -248,7 +248,7 @@ function YieldStage() {
         <span className="flex items-center gap-1.5">
           1.000g AP <ArrowRight className={accent} aria-label="menjadi" size={14} /> 800g EP
         </span>
-        <span className={cn(mint, 'rounded-lg px-2 py-1')}>Rp 52,5/g</span>
+        <span className={cn(mint, 'rounded-lg px-2 py-1')}>Rp 60/g</span>
       </div>
       {!reduce && (
         <motion.div
@@ -270,13 +270,13 @@ function YieldStage() {
 const matches = [
   {
     input: 'AYAM +25%',
-    output: 'Geprek · Rp 21.000',
+    output: 'Geprek · Rp 22.000',
     tone: 'bg-[#fdf3e2] text-[#885207] dark:bg-[#f0b45a]/14 dark:text-[#f0b45a]',
   },
   { input: 'CABAI +80%', output: 'Rice Bowl · Aman', tone: mint },
   {
     input: 'MINYAK +15%',
-    output: 'Paket · Kritis',
+    output: 'Paket · Rugi',
     tone: 'bg-[#fdeceb] text-[#ae3030] dark:bg-[#f39191]/14 dark:text-[#f39191]',
   },
 ];

@@ -1,20 +1,21 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+  Activity,
   ArrowUpRight,
   BookOpen,
-  ChartNoAxesCombined,
-  ChefHat,
-  CircleDollarSign,
+  ChevronUp,
+  History,
   LayoutDashboard,
-  ShieldCheck,
-  SlidersHorizontal,
+  Package,
+  Pencil,
+  Play,
+  Sliders,
   Sparkles,
-  Target,
-  TrendingUp,
+  UtensilsCrossed,
 } from 'lucide-react';
-import { TakaLogoMark, TakaMascot } from '@/components/brand/taka-mascot';
-import { formatPct } from '@/lib/format';
+import { TakaLogoMark } from '@/components/brand/taka-mascot';
+import { formatIDR, formatPct } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export interface HeroShowcaseWindowProps {
@@ -22,395 +23,575 @@ export interface HeroShowcaseWindowProps {
   demoLoading: boolean;
 }
 
-const ease = [0.22, 1, 0.36, 1] as const;
-const hairline = 'inset-ring inset-ring-[#08140f]/8 dark:inset-ring-[#e7eee9]/12';
-const panel = cn(hairline, 'rounded-[18px] bg-white dark:bg-[#172019]');
-const focus =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#08a35b] dark:focus-visible:outline-[#19c46e]';
-const softInk = 'text-[#47564f] dark:text-[#9ba69f]';
-const mint = 'bg-[#e5f7ec] text-[#05663a] dark:bg-[#153323] dark:text-[#19c46e]';
-const stats = [
-  { icon: CircleDollarSign, value: 'Rp 6.144', label: 'Laba / Porsi', note: '+Rp 1.204 susut' },
-  { icon: Target, value: '733', label: 'Target BEP / Bln', note: 'Rp 4,5jt tetap' },
-  { icon: ShieldCheck, value: '0%', label: 'Ekspos HPP Staff', note: 'RBAC Aktif' },
+const EASE = [0.22, 1, 0.36, 1] as const;
+const FOCUS =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d7347] dark:focus-visible:outline-[#19c46e]';
+
+type PreviewMode = 'normal' | 'shock';
+
+interface PreviewRecipe {
+  id: number;
+  label: string;
+  shortLabel: string;
+  sellingPriceIDR: number;
+  baseHppIDR: number;
+  shockDeltaIDR: number; // Live Neon DB delta for Dada Ayam Fillet +25%
+}
+
+// 100% calibrated to live Neon PostgreSQL seeded workspace ("TEFA Kuliner & Kedai Nusantara").
+const LIVE_RECIPES: PreviewRecipe[] = [
+  {
+    id: 3,
+    label: 'Paket Hemat Geprek + Telur Promo',
+    shortLabel: 'Paket',
+    sellingPriceIDR: 17000,
+    baseHppIDR: 18938,
+    shockDeltaIDR: 2250,
+  },
+  {
+    id: 2,
+    label: 'Nasi Ayam Geprek Sambal Rawit',
+    shortLabel: 'Geprek',
+    sellingPriceIDR: 17500,
+    baseHppIDR: 13565,
+    shockDeltaIDR: 1800,
+  },
+  {
+    id: 4,
+    label: 'Rice Bowl Ayam Sambal Matah',
+    shortLabel: 'Rice Bowl',
+    sellingPriceIDR: 24000,
+    baseHppIDR: 14019,
+    shockDeltaIDR: 1500,
+  },
+  {
+    id: 5,
+    label: 'Kopi Susu Creamy Jumbo 350ml',
+    shortLabel: 'Kopi Susu',
+    sellingPriceIDR: 22000,
+    baseHppIDR: 12038,
+    shockDeltaIDR: 0,
+  },
+  {
+    id: 1,
+    label: 'Es Kopi Susu Gula Aren 250ml',
+    shortLabel: 'Es Kopi',
+    sellingPriceIDR: 18000,
+    baseHppIDR: 9219,
+    shockDeltaIDR: 0,
+  },
 ];
 
-function MarginSummary() {
-  const reduce = useReducedMotion();
-  const circumference = 2 * Math.PI * 21;
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:gap-3 @[43rem]:grid-cols-[1.25fr_1fr_1fr_1fr]">
-      <div className="flex flex-col justify-between gap-3 rounded-[18px] bg-[radial-gradient(rgba(255,255,255,0.24)_1px,transparent_1px),linear-gradient(155deg,#08a35b,#05663a)] [background-size:16px_16px,100%_100%] p-3 text-white sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] font-medium sm:text-[11px]">
-          <div className="flex items-center gap-2">
-            <div
-              className="relative grid size-10 place-items-center sm:size-12"
-              role="img"
-              aria-label="3 dari 5 menu sehat, 60%"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 48 48"
-                fill="none"
-                strokeWidth="4"
-                className="absolute inset-0 -rotate-90"
-              >
-                <circle cx="24" cy="24" r="21" stroke="white" strokeOpacity=".24" />
-                <motion.circle
-                  cx="24"
-                  cy="24"
-                  r="21"
-                  stroke="#c9f25b"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  initial={reduce ? false : { strokeDashoffset: circumference }}
-                  animate={{ strokeDashoffset: circumference * 0.4 }}
-                  transition={{ duration: reduce ? 0 : 0.9, delay: reduce ? 0 : 0.42, ease }}
-                />
-              </svg>
-              3/5
-            </div>
-            <span aria-hidden className="hidden font-sans text-xs font-semibold @[55rem]:inline">
-              Menu sehat
-            </span>
-          </div>
-          <span className="rounded-full bg-white/20 px-1.5 py-1 sm:px-2.5">Target 30%</span>
-        </div>
-        <div>
-          <div className="font-mono text-[23px] leading-none font-medium tracking-[-0.045em] sm:text-[30px]">
-            29,35%
-          </div>
-          <div className="mt-1 text-[11px] font-semibold sm:text-xs">Rata-rata Margin</div>
-        </div>
-      </div>
-      {stats.map(({ icon: Icon, value, label, note }) => (
-        <div
-          key={label}
-          className={cn(panel, 'flex min-w-0 flex-col justify-between gap-3 p-3 sm:p-4')}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <span className="grid size-8 place-items-center rounded-[12px] bg-[#08a35b] text-white sm:size-9 dark:bg-[#19c46e] dark:text-[#04291a]">
-              <Icon aria-hidden size={18} />
-            </span>
-            <span
-              className={cn(
-                mint,
-                'rounded-full px-2 py-1 font-mono text-[10px] font-medium @[56rem]:text-[11px]'
-              )}
-            >
-              {note}
-            </span>
-          </div>
-          <div>
-            <div className="font-mono text-[20px] leading-none font-medium tracking-[-0.045em] sm:text-[26px]">
-              {value}
-            </div>
-            <div className={cn(softInk, 'mt-1 text-[11px] font-semibold sm:text-xs')}>{label}</div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
+// Exact Top 5 Sensitivity (+10%) from GET /api/v1/analytics/sensitivity?shock_pct=10
+const TOP_SENSITIVITY = [
+  {
+    rank: 1,
+    name: 'Dada Ayam Fillet',
+    menus: 3,
+    share: '40,02%',
+    erosion: '-Rp 2.220',
+    swatch: '#f4c9b4',
+    tone: 'text-[var(--fy-rose)] bg-[var(--fy-rose-bg)]',
+  },
+  {
+    rank: 2,
+    name: 'Biji Kopi Espresso',
+    menus: 2,
+    share: '13,66%',
+    erosion: '-Rp 758',
+    swatch: '#cdeccf',
+    tone: 'text-[var(--fy-amber)] bg-[var(--fy-amber-bg)]',
+  },
+  {
+    rank: 3,
+    name: 'Susu UHT Full Cream',
+    menus: 2,
+    share: '11,59%',
+    erosion: '-Rp 643',
+    swatch: '#cfd6f7',
+    tone: 'text-[var(--fy-accent-ink)] bg-[var(--fy-100)]',
+  },
+  {
+    rank: 4,
+    name: 'Beras Pandan Wangi',
+    menus: 3,
+    share: '9,52%',
+    erosion: '-Rp 528',
+    swatch: '#f5deb3',
+    tone: 'text-[var(--fy-accent-ink)] bg-[var(--fy-100)]',
+  },
+];
 
-type ChartMode = 'normal' | 'shock';
+const SIDEBAR_MAIN = [
+  { label: 'Dasbor Margin', icon: LayoutDashboard, active: true },
+  { label: 'Simulator Shock', icon: Activity, active: false },
+  { label: 'Resep & BOM', icon: UtensilsCrossed, active: false },
+  { label: 'Master Bahan', icon: Package, active: false },
+];
 
-// Snapshot of the demo recipes. A catalog-wide shock only changes ingredient costs.
-const menus = [
-  { label: 'Es Kopi', price: 18000, ingredients: 6919, fixed: 2300 },
-  { label: 'Geprek', price: 17500, ingredients: 11365, fixed: 2200 },
-  { label: 'Bowl', price: 24000, ingredients: 11619, fixed: 2400 },
-  { label: 'Jumbo', price: 22000, ingredients: 9338, fixed: 2700 },
-  { label: 'Paket', price: 17000, ingredients: 16238, fixed: 2700 },
-].map(({ label, price, ingredients, fixed }) => {
-  const margin = (factor: number) =>
-    ((price - fixed - Math.round(ingredients * factor)) / price) * 100;
-  return { label, normal: margin(1), shock: margin(1.25) };
-});
+const SIDEBAR_GENERAL = [
+  { label: 'Price Ledger', icon: History },
+  { label: 'Panduan & Rumus', icon: BookOpen },
+];
 
-function MenuProjection({
-  mode,
-  onChange,
-}: {
-  mode: ChartMode;
-  onChange: (value: ChartMode) => void;
-}) {
-  const reduce = useReducedMotion();
-  const [active, setActive] = useState<string | null>(null);
-  return (
-    <div className={cn(panel, 'flex min-w-0 flex-col p-3.5 sm:p-5 lg:col-span-7')}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[14px] font-bold tracking-[-0.02em]">Proyeksi Margin per Menu</h3>
-        <div
-          role="group"
-          aria-label="Perubahan harga semua bahan"
-          className="flex rounded-full bg-[#f4f6f3] p-1 dark:bg-[#111712]"
-        >
-          {(['normal', 'shock'] as const).map(value => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={mode === value}
-              onClick={() => onChange(value)}
-              className={cn(
-                focus,
-                'cursor-pointer rounded-full px-3 py-2 text-[11px] font-semibold',
-                mode === value
-                  ? cn(hairline, 'bg-white shadow-[0_2px_5px_rgba(8,20,15,0.08)] dark:bg-[#172019]')
-                  : softInk
-              )}
-            >
-              {value === 'normal' ? (
-                'Normal'
-              ) : (
-                <>
-                  Shock <span className="font-mono font-medium">+25%</span>
-                </>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div
-        className={cn(
-          softInk,
-          'mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium'
-        )}
-      >
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-[3px] bg-[#b9e8cc]" />
-          Awal
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-5 rounded-[3px] bg-[linear-gradient(90deg,#08a35b_33%,#b06d0a_33%_67%,#ef4444_67%)] dark:bg-[linear-gradient(90deg,#19c46e_33%,#f0b45a_33%_67%,#f39191_67%)]" />
-          {mode === 'normal' ? (
-            'Saat ini'
-          ) : (
-            <>
-              Bahan <span className="font-mono">+25%</span>
-            </>
-          )}
-        </span>
-      </div>
-      {/* The shared axis spans +60 to -40 percentage points, with the zero line at 60%. */}
-      <div className="relative mt-5 mb-6 ml-7 grid min-h-36 flex-1 grid-cols-5 font-mono text-[10px] sm:ml-9 sm:text-[11px]">
-        {[60, 40, 20, 0, -20, -40].map(tick => (
-          <div
-            key={tick}
-            aria-hidden
-            className={cn(
-              'pointer-events-none absolute inset-x-0 border-t',
-              tick === 0
-                ? 'border-[#7f8d86]/50'
-                : 'border-dashed border-[#08140f]/8 dark:border-[#e7eee9]/12'
-            )}
-            style={{ top: 60 - tick + '%' }}
-          >
-            <span className={cn(softInk, 'absolute right-full -translate-y-1/2 pr-1 sm:pr-2')}>
-              {tick}%
-            </span>
-          </div>
-        ))}
-        {menus.map(({ label, normal, shock }, i) => {
-          const value = mode === 'normal' ? normal : shock;
-          const color =
-            value < 15
-              ? 'bg-[#ef4444] dark:bg-[#f39191]'
-              : value < 30
-                ? 'bg-[#b06d0a] dark:bg-[#f0b45a]'
-                : 'bg-[#08a35b] dark:bg-[#19c46e]';
-          return (
-            <div
-              key={label}
-              role="img"
-              tabIndex={0}
-              aria-label={label + ', awal ' + formatPct(normal) + ', proyeksi ' + formatPct(value)}
-              onPointerEnter={() => setActive(label)}
-              onPointerLeave={event => {
-                if (!event.currentTarget.matches(':focus-visible')) setActive(null);
-              }}
-              onFocus={() => setActive(label)}
-              onBlur={() => setActive(null)}
-              onKeyDown={event => {
-                if (event.key === 'Escape') setActive(null);
-              }}
-              className={cn(
-                focus,
-                'relative flex cursor-help justify-center gap-[3px] rounded-lg hover:bg-[#08a35b]/5 focus-visible:bg-[#08a35b]/5'
-              )}
-            >
-              {[normal, value].map((pct, index) => (
-                <motion.span
-                  key={index}
-                  className={cn(
-                    'relative h-full w-[28%] max-w-5',
-                    pct < 0
-                      ? 'top-[60%] origin-top rounded-b-[6px]'
-                      : 'bottom-[40%] origin-bottom rounded-t-[6px]',
-                    index === 0 ? 'bg-[#b9e8cc]' : color
-                  )}
-                  initial={reduce ? false : { scaleY: 0 }}
-                  animate={{ scaleY: Math.abs(pct) / 100 }}
-                  transition={{ duration: reduce ? 0 : 0.5, ease }}
-                />
-              ))}
-              <span className={cn(softInk, 'absolute top-full mt-2 whitespace-nowrap')}>
-                {label}
-              </span>
-              {active === label && (
-                <motion.span
-                  aria-hidden
-                  initial={reduce ? false : { opacity: 0, y: 3 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: reduce ? 0 : 0.15 }}
-                  className={cn(
-                    'pointer-events-none absolute z-10 rounded-lg bg-[#04291a] px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap text-white shadow-[0_8px_20px_-6px_rgba(8,20,15,0.35)] dark:inset-ring dark:inset-ring-white/20',
-                    i === 0 && 'left-0',
-                    i === menus.length - 1 && 'right-0'
-                  )}
-                  style={{ bottom: Math.max(42, 42 + normal) + '%' }}
-                >
-                  {label} · {formatPct(value)}
-                </motion.span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
+/**
+ * Authentic interactive preview mirroring the real AppShell + DashboardPage (/dashboard)
+ * with exact live Neon PostgreSQL workspace KPIs, Botanical Bento cards, Pill-Bar chart,
+ * Top Sensitivity list, and dark concentric-ring Skenario Pasar launcher.
+ */
 export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowcaseWindowProps) {
   const reduce = useReducedMotion();
-  const [chartMode, setChartMode] = useState<ChartMode>('normal');
+  const [mode, setMode] = useState<PreviewMode>('normal');
+  const [selectedIdx, setSelectedIdx] = useState<number>(4); // Es Kopi Susu (peak healthy)
+
+  const computed = useMemo(() => {
+    const items = LIVE_RECIPES.map(r => {
+      const hppIDR = mode === 'shock' ? r.baseHppIDR + r.shockDeltaIDR : r.baseHppIDR;
+      const marginIDR = r.sellingPriceIDR - hppIDR;
+      const marginPct = (marginIDR / r.sellingPriceIDR) * 100;
+      const isHealthy = marginPct >= 30;
+      const isCriticalOrLoss = marginPct < 15;
+      return { ...r, hppIDR, marginIDR, marginPct, isHealthy, isCriticalOrLoss };
+    });
+
+    const avgMarginPct = items.reduce((s, x) => s + x.marginPct, 0) / items.length;
+    const avgMarginIDR = Math.round(items.reduce((s, x) => s + x.marginIDR, 0) / items.length);
+    const catalogBEP = avgMarginIDR > 0 ? Math.ceil(4500000 / avgMarginIDR) : null;
+    const sehatCount = items.filter(x => x.isHealthy).length;
+    const kritisCount = items.filter(x => x.isCriticalOrLoss).length;
+    const waspadaCount = items.length - sehatCount - kritisCount;
+
+    return { items, avgMarginPct, avgMarginIDR, catalogBEP, sehatCount, waspadaCount, kritisCount };
+  }, [mode]);
+
+  const activeItem = computed.items[selectedIdx] ?? computed.items[0];
+
   return (
-    <div className="relative isolate mx-auto w-full max-w-[1200px] text-left font-sans text-[#08140f] lining-nums tabular-nums [perspective:1400px] dark:text-[#e7eee9]">
+    <div className="relative isolate mx-auto w-full max-w-[1200px] text-left font-sans text-[var(--foreground)] lining-nums tabular-nums [perspective:1400px]">
       <div
-        aria-hidden
-        className="pointer-events-none absolute top-[5%] left-0 -z-10 h-3/5 w-2/5 rounded-full bg-[#08a35b]/25 blur-[76px] dark:bg-[#19c46e]/12"
+        aria-hidden="true"
+        className="pointer-events-none absolute top-[6%] left-0 -z-10 h-3/5 w-2/5 rounded-full bg-[#1d7347]/20 blur-[76px] dark:bg-[#19c46e]/12"
       />
       <div
-        aria-hidden
-        className="pointer-events-none absolute right-0 bottom-[5%] -z-10 h-3/5 w-2/5 rounded-full bg-[#7bd93a]/25 blur-[76px] dark:bg-[#19c46e]/10"
+        aria-hidden="true"
+        className="pointer-events-none absolute right-0 bottom-[6%] -z-10 h-3/5 w-2/5 rounded-full bg-[#7bd93a]/20 blur-[76px] dark:bg-[#19c46e]/10"
       />
+
       <motion.div
-        initial={reduce ? false : { rotateX: 8, y: 24, opacity: 0 }}
+        initial={reduce ? false : { rotateX: 6, y: 20, opacity: 0 }}
         animate={{ rotateX: 0, y: 0, opacity: 1 }}
-        transition={reduce ? { duration: 0 } : { duration: 0.7, delay: 0.14, ease }}
-        className={cn(
-          hairline,
-          'flex gap-4 rounded-[26px] bg-white p-2.5 shadow-[0_30px_60px_-32px_rgba(8,20,15,0.4),0_8px_24px_-16px_rgba(8,20,15,0.15)] md:pr-5 dark:bg-[#172019] dark:shadow-[0_30px_60px_-32px_rgba(4,10,7,0.8)]'
-        )}
+        transition={reduce ? { duration: 0 } : { duration: 0.65, delay: 0.14, ease: EASE }}
+        className="rounded-[26px] bg-[var(--background)] p-2.5 sm:p-3.5 shadow-[0_30px_60px_-32px_rgba(8,20,15,0.42),0_8px_24px_-16px_rgba(8,20,15,0.16),inset_0_0_0_1px_var(--border)] dark:shadow-[0_30px_60px_-32px_rgba(4,10,7,0.85),inset_0_0_0_1px_var(--border)]"
       >
-        <div
-          aria-hidden
-          className="hidden w-14 shrink-0 flex-col items-center gap-3 rounded-[18px] bg-[linear-gradient(180deg,#08a35b,#05663a)] py-4 text-white md:flex"
-        >
-          <TakaLogoMark onDark size={32} className="mb-3" />
-          {[LayoutDashboard, BookOpen, SlidersHorizontal, ChartNoAxesCombined].map((Icon, i) => (
-            <span
-              key={i}
-              className={cn(
-                'relative grid size-9 place-items-center rounded-[12px]',
-                i === 0 ? 'bg-white/25 inset-ring inset-ring-white/35' : 'bg-white/10'
-              )}
-            >
-              {i === 0 && (
-                <span className="absolute -left-2.5 h-4 w-[3px] rounded-r-full bg-[#c9f25b]" />
-              )}
-              <Icon size={18} />
-            </span>
-          ))}
-        </div>
-        <div className="@container min-w-0 flex-1 space-y-3 md:py-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-1">
-            <h2 className="text-[15px] font-bold tracking-[-0.025em] sm:text-[18px]">
-              Dasbor Kesehatan Margin
-            </h2>
-            <div
-              className={cn(
-                hairline,
-                softInk,
-                'flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11px] font-medium'
-              )}
-            >
-              <span className="relative size-2 rounded-full bg-[#08a35b] dark:bg-[#19c46e]">
-                <span className="absolute inset-0 rounded-full bg-inherit opacity-60 motion-safe:animate-ping" />
-              </span>
-              TEFA Kuliner · 5 Menu Aktif
-            </div>
-          </div>
-          <MarginSummary />
-          <div className="grid gap-3 lg:grid-cols-12">
-            <MenuProjection mode={chartMode} onChange={setChartMode} />
-            <div className={cn(panel, 'flex flex-col gap-3 p-3.5 sm:p-5 lg:col-span-5')}>
-              <h3 className="text-[14px] font-bold tracking-[-0.02em]">
-                Taka Copilot &amp; Antrean Live
-              </h3>
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 @[24rem]:flex-row">
-                <button
-                  type="button"
-                  disabled={demoLoading}
-                  onClick={onLaunchOwnerDemo}
-                  aria-label="Buka demo dasbor pemilik bersama Taka"
-                  className={cn(
-                    focus,
-                    'shrink-0 cursor-pointer rounded-[22px] disabled:opacity-60'
-                  )}
-                >
-                  <TakaMascot
-                    size={68}
-                    mood={chartMode === 'shock' ? 'alert' : 'happy'}
-                    label="Status Taka Copilot"
-                  />
-                </button>
-                <ul className="w-full min-w-0 space-y-1.5 text-[11.5px] leading-[1.45] font-medium [&>li]:flex [&>li]:items-center [&>li]:gap-2 [&>li]:rounded-[12px] [&>li]:bg-[#fafbfa] [&>li]:px-2.5 [&>li]:py-2 dark:[&>li]:bg-[#111712] [&_svg]:shrink-0">
-                  <li>
-                    <TrendingUp
-                      aria-hidden
-                      size={15}
-                      className="text-[#b06d0a] dark:text-[#f0b45a]"
-                    />
-                    <span>
-                      Dada Ayam <span className="font-mono">+25%</span> → HPP Geprek naik{' '}
-                      <span className="font-mono whitespace-nowrap">Rp 1.575</span>
-                    </span>
-                  </li>
-                  <li>
-                    <Sparkles
-                      aria-hidden
-                      size={15}
-                      className="text-[#08a35b] dark:text-[#19c46e]"
-                    />
-                    <span>
-                      Saran Opsi A: naikkan jual ke{' '}
-                      <span className="font-mono whitespace-nowrap">Rp 19.000</span>
-                    </span>
-                  </li>
-                  <li>
-                    <ChefHat aria-hidden size={15} className="text-[#08a35b] dark:text-[#19c46e]" />
-                    <span>
-                      Mode Dapur Staff: <span className="font-mono">10</span> porsi terkalibrasi
-                    </span>
-                  </li>
-                </ul>
+        <div className="flex gap-3.5">
+          {/* Authentic AppShell Sidebar Mirror */}
+          <aside
+            aria-hidden="true"
+            className="hidden lg:flex w-[190px] shrink-0 flex-col justify-between rounded-[20px] bg-[var(--card)] p-3.5 shadow-[inset_0_0_0_1px_var(--border)]"
+          >
+            <div>
+              <div className="flex items-center gap-2.5 px-1.5 pb-4">
+                <TakaLogoMark size={28} />
+                <span className="text-[17px] font-semibold tracking-[-0.03em] text-[var(--foreground)]">
+                  Taka
+                </span>
               </div>
+
+              <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--fy-faint)]">
+                Menu
+              </p>
+              <ul className="space-y-1">
+                {SIDEBAR_MAIN.map(({ label, icon: Icon, active }) => (
+                  <li
+                    key={label}
+                    className={cn(
+                      'relative flex items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-[12.5px] font-medium',
+                      active
+                        ? 'bg-[var(--muted)] text-[var(--foreground)] font-semibold'
+                        : 'text-[var(--muted-foreground)]'
+                    )}
+                  >
+                    {active && (
+                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3.5px] rounded-r-full bg-[#1d7347] dark:bg-[#7daa8d]" />
+                    )}
+                    <Icon
+                      size={15}
+                      className={
+                        active ? 'text-[#1d7347] dark:text-[#7daa8d]' : 'text-[var(--fy-faint)]'
+                      }
+                    />
+                    <span className="truncate">{label}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <p className="mt-4 px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--fy-faint)]">
+                Umum
+              </p>
+              <ul className="space-y-1">
+                {SIDEBAR_GENERAL.map(({ label, icon: Icon }) => (
+                  <li
+                    key={label}
+                    className="flex items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-[12.5px] font-medium text-[var(--muted-foreground)]"
+                  >
+                    <Icon size={15} className="text-[var(--fy-faint)]" />
+                    <span className="truncate">{label}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <button
+              type="button"
+              onClick={onLaunchOwnerDemo}
+              disabled={demoLoading}
+              className={cn(
+                FOCUS,
+                'mt-4 flex w-full items-center justify-between gap-2 rounded-[14px] bg-[var(--muted)] px-3 py-2 text-[11.5px] font-medium text-[var(--foreground)] hover:bg-[var(--fy-100)] transition-colors cursor-pointer disabled:opacity-60'
+              )}
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Sparkles size={13} className="text-[#1d7347] dark:text-[#7daa8d]" />
+                Tanya Taka
+              </span>
+              <span className="font-mono text-[10px] text-[var(--fy-faint)]">Ctrl+K</span>
+            </button>
+          </aside>
+
+          {/* Main Dashboard Stage mirroring /dashboard */}
+          <div className="min-w-0 flex-1 rounded-[20px] bg-[var(--muted)] p-3.5 sm:p-5 space-y-3.5">
+            {/* Dashboard Page Header Row */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-[19px] sm:text-[22px] font-semibold tracking-[-0.03em] text-[var(--foreground)]">
+                    Dasbor Margin
+                  </h2>
+                  <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-2.5 py-1 font-mono text-[10.5px] font-medium text-[var(--muted-foreground)] shadow-[inset_0_0_0_1px_var(--border)]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#1d7347] dark:bg-[#19c46e]" />
+                    TEFA Kuliner · 5 Menu Aktif
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[12.5px] text-[var(--muted-foreground)]">
+                  Pratinjau langsung data katalog Neon PostgreSQL · klik tombol untuk masuk akun
+                  demo.
+                </p>
+              </div>
+
               <button
                 type="button"
                 onClick={onLaunchOwnerDemo}
                 disabled={demoLoading}
                 aria-busy={demoLoading}
                 className={cn(
-                  focus,
-                  'group flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-full bg-[#08a35b] text-[15px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(8,163,91,0.7),inset_0_1px_0_rgba(255,255,255,0.25)] hover:bg-[#079352] disabled:cursor-wait disabled:opacity-60 motion-safe:transition-transform motion-safe:active:scale-[0.98] dark:bg-[#19c46e] dark:text-[#04291a] dark:hover:bg-[#7bd93a]'
+                  FOCUS,
+                  'group inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[linear-gradient(135deg,#1d7347,#0d3521)] pl-4 pr-1.5 text-[13px] font-semibold text-[#f2f8f4] shadow-[0_10px_22px_-10px_rgba(13,53,33,0.65)] hover:brightness-110 transition-[filter] disabled:opacity-60'
                 )}
               >
-                {demoLoading ? 'Membuka dasbor…' : 'Buka Dasbor Live'}
-                <span className="grid size-8 place-items-center rounded-full bg-white/20 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:rotate-45">
-                  <ArrowUpRight aria-hidden size={17} />
+                <span>{demoLoading ? 'Membuka dasbor…' : 'Buka Dasbor Live'}</span>
+                <span className="grid size-7 place-items-center rounded-full bg-white/18 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:rotate-45">
+                  <ArrowUpRight aria-hidden="true" size={14} />
                 </span>
               </button>
+            </div>
+
+            {/* Row 1: Exact 4 Botanical Bento KPI Cards */}
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3">
+              {/* Card 1: Hero 135deg Forest Gradient */}
+              <div className="rounded-[18px] bg-[linear-gradient(135deg,#1d7347,#0d3521)] p-3.5 sm:p-4 text-[#f1f8f3] flex flex-col justify-between gap-2.5 shadow-[0_16px_30px_-20px_rgba(13,53,33,0.75)]">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[12.5px] sm:text-[13.5px] font-medium text-[#f1f8f3]/95">
+                    Rata-rata Margin
+                  </span>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/16 text-[#f1f8f3]">
+                    <ArrowUpRight size={14} />
+                  </span>
+                </div>
+                <p className="text-[26px] sm:text-[32px] font-semibold leading-none tracking-[-0.04em] num-tabular">
+                  {formatPct(computed.avgMarginPct)}
+                </p>
+                <p className="flex items-center gap-1.5 text-[11px] text-[#b9e6cb]">
+                  <span className="inline-flex items-center gap-0.5 rounded-[5px] px-1.5 text-[10px] leading-4 shadow-[inset_0_0_0_1px_currentColor]">
+                    30%
+                    <ChevronUp size={10} strokeWidth={2.5} />
+                  </span>
+                  <span className="truncate">Target sehat UMKM</span>
+                </p>
+              </div>
+
+              {/* Card 2: Laba / Porsi */}
+              <div className="rounded-[18px] bg-[var(--card)] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[12.5px] sm:text-[13.5px] font-medium text-[var(--foreground)]">
+                    Laba / Porsi
+                  </span>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)]">
+                    <ArrowUpRight size={14} />
+                  </span>
+                </div>
+                <p className="text-[24px] sm:text-[28px] font-semibold leading-none tracking-[-0.04em] text-[var(--foreground)] num-tabular">
+                  {formatIDR(computed.avgMarginIDR)}
+                </p>
+                <p className="flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground)] num-tabular">
+                  <span className="inline-flex items-center rounded-[5px] px-1.5 text-[10px] leading-4 text-[var(--fy-amber)] bg-[var(--fy-amber-bg)] shadow-[inset_0_0_0_1px_currentColor]">
+                    +Rp 1.204
+                  </span>
+                  <span className="truncate">Penalti yield</span>
+                </p>
+              </div>
+
+              {/* Card 3: Target BEP / Bln */}
+              <div className="rounded-[18px] bg-[var(--card)] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[12.5px] sm:text-[13.5px] font-medium text-[var(--foreground)]">
+                    Target BEP / Bln
+                  </span>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)]">
+                    <Pencil size={13} />
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5 num-tabular">
+                  <span className="text-[26px] sm:text-[32px] font-semibold leading-none tracking-[-0.04em] text-[var(--foreground)]">
+                    {computed.catalogBEP ?? '∞'}
+                  </span>
+                  <span className="text-[12px] font-medium text-[var(--muted-foreground)]">
+                    porsi
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--muted-foreground)] truncate num-tabular">
+                  Biaya tetap Rp 4.500.000/bln
+                </p>
+              </div>
+
+              {/* Card 4: Menu Sehat */}
+              <div className="rounded-[18px] bg-[var(--card)] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[12.5px] sm:text-[13.5px] font-medium text-[var(--foreground)]">
+                    Menu Sehat
+                  </span>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)]">
+                    <ArrowUpRight size={14} />
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1 num-tabular">
+                  <span className="text-[26px] sm:text-[32px] font-semibold leading-none tracking-[-0.04em] text-[var(--foreground)]">
+                    {computed.sehatCount}
+                  </span>
+                  <span className="text-[16px] font-medium text-[var(--muted-foreground)]">
+                    / 5
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--muted-foreground)] truncate num-tabular">
+                  {computed.waspadaCount} Waspada · {computed.kritisCount} Kritis/Rugi
+                </p>
+              </div>
+            </div>
+
+            {/* Row 2: 12-Col Bento Analytics matching DashboardPage */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              {/* Left (5 cols): Analitik Margin Menu (Pill-Bar Chart) */}
+              <div className="md:col-span-5 rounded-[18px] bg-[var(--card)] p-4 shadow-[inset_0_0_0_1px_var(--border)] flex flex-col justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-[14px] font-semibold tracking-[-0.02em] text-[var(--foreground)]">
+                      Analitik Margin Menu
+                    </h3>
+                    <p className="text-[11.5px] text-[var(--muted-foreground)]">
+                      Bar berarsir = di bawah ambang sehat 30%.
+                    </p>
+                  </div>
+                  <div
+                    role="group"
+                    aria-label="Mode skenario grafik"
+                    className="flex rounded-full bg-[var(--muted)] p-0.5 text-[10.5px] font-semibold"
+                  >
+                    {(['normal', 'shock'] as const).map(val => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={mode === val}
+                        onClick={() => setMode(val)}
+                        className={cn(
+                          FOCUS,
+                          'cursor-pointer rounded-full px-2.5 py-1 transition-colors',
+                          mode === val
+                            ? 'bg-[var(--card)] text-[var(--foreground)] shadow-xs'
+                            : 'text-[var(--muted-foreground)]'
+                        )}
+                      >
+                        {val === 'normal' ? 'Normal' : 'Ayam +25%'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Pill Bars mirroring PillBarChart */}
+                <ol className="grid grid-cols-5 gap-2.5 h-[142px] pt-4">
+                  {computed.items.map((item, idx) => {
+                    const isSelected = idx === selectedIdx;
+                    const heightPct = Math.max(
+                      24,
+                      Math.min(100, Math.round((Math.max(0, item.marginPct) / 60) * 100))
+                    );
+                    const fillClass = !item.isHealthy
+                      ? 'fy-hatch'
+                      : isSelected
+                        ? 'bg-[#7daa8d]'
+                        : idx === 4
+                          ? 'bg-[#0d3521] dark:bg-[#43865f]'
+                          : 'bg-[#1d7347]';
+
+                    return (
+                      <li key={item.id} className="grid grid-rows-[1fr_auto] gap-2 min-w-0">
+                        <button
+                          type="button"
+                          aria-pressed={isSelected}
+                          aria-label={`${item.label}: margin ${formatPct(item.marginPct)}`}
+                          onClick={() => setSelectedIdx(idx)}
+                          onPointerEnter={() => setSelectedIdx(idx)}
+                          style={{ height: `${heightPct}%` }}
+                          className={cn(
+                            FOCUS,
+                            'relative self-end w-full min-h-[30px] rounded-full overflow-hidden cursor-pointer'
+                          )}
+                        >
+                          <motion.span
+                            layout
+                            transition={{ duration: reduce ? 0 : 0.38, ease: EASE }}
+                            className={cn(
+                              'block h-full w-full rounded-full transition-[filter] hover:brightness-105',
+                              fillClass
+                            )}
+                          />
+                        </button>
+                        <span
+                          className={cn(
+                            'text-center text-[10.5px] truncate',
+                            isSelected
+                              ? 'font-semibold text-[var(--foreground)]'
+                              : 'text-[var(--fy-faint)]'
+                          )}
+                        >
+                          {item.shortLabel}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+
+                {/* Contextual Selected Footer */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[var(--muted)] px-3 py-2 text-[11.5px] num-tabular">
+                  <span className="font-medium text-[var(--foreground)] truncate">
+                    {activeItem.shortLabel} ·{' '}
+                    <strong
+                      className={
+                        activeItem.isHealthy
+                          ? 'text-[#1d7347] dark:text-[#7bd93a]'
+                          : activeItem.isCriticalOrLoss
+                            ? 'text-[var(--fy-rose)]'
+                            : 'text-[var(--fy-amber)]'
+                      }
+                    >
+                      {formatPct(activeItem.marginPct)}
+                    </strong>
+                  </span>
+                  <span className="text-[var(--muted-foreground)] shrink-0">
+                    HPP{' '}
+                    <strong className="text-[var(--foreground)]">
+                      {formatIDR(activeItem.hppIDR)}
+                    </strong>{' '}
+                    · Jual {formatIDR(activeItem.sellingPriceIDR)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Middle (4 cols): Top Bahan Sensitif (+10%) */}
+              <div className="md:col-span-4 rounded-[18px] bg-[var(--card)] p-4 shadow-[inset_0_0_0_1px_var(--border)] flex flex-col justify-between gap-3">
+                <div>
+                  <h3 className="text-[14px] font-semibold tracking-[-0.02em] text-[var(--foreground)]">
+                    Top Bahan Sensitif
+                  </h3>
+                  <p className="text-[11.5px] text-[var(--muted-foreground)]">
+                    Gerusan laba saat harga naik +10%.
+                  </p>
+                </div>
+                <ul className="space-y-2.5">
+                  {TOP_SENSITIVITY.map(item => (
+                    <li key={item.rank} className="flex items-center gap-2.5">
+                      <span
+                        className="grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-[#131a15]/80 num-tabular"
+                        style={{ backgroundColor: item.swatch }}
+                      >
+                        #{item.rank}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[12.5px] font-medium text-[var(--foreground)] truncate">
+                          {item.name}
+                        </p>
+                        <p className="text-[10.5px] text-[var(--fy-faint)] truncate num-tabular">
+                          {item.menus} menu · {item.share} risiko
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          'shrink-0 rounded-[6px] px-1.5 py-0.5 text-[10.5px] font-medium num-tabular shadow-[inset_0_0_0_1px_currentColor]',
+                          item.tone
+                        )}
+                      >
+                        {item.erosion}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Right (3 cols): Dark Swirl Skenario Pasar Card */}
+              <div className="md:col-span-3 fy-swirl !rounded-[18px] p-4 flex flex-col justify-between text-[#eef6f1]">
+                <div>
+                  <h3 className="text-[15px] font-medium tracking-[-0.02em] text-[#eef6f1]">
+                    Skenario Pasar
+                  </h3>
+                  <p className="mt-1 text-[11.5px] text-[#b9d4c3] leading-relaxed">
+                    Uji instan Ayam +25% &amp; Cabai +80% ke seluruh katalog.
+                  </p>
+                </div>
+
+                <div className="my-4 text-center">
+                  <p className="text-[10px] uppercase tracking-[0.06em] text-[#b9d4c3]">
+                    Risiko #1 Katalog
+                  </p>
+                  <p className="mt-1 text-[26px] font-semibold leading-none tracking-[-0.03em] text-[#eef6f1] num-tabular">
+                    -Rp 2.220
+                  </p>
+                  <p className="mt-1 text-[11.5px] text-[#b9e6cb]">Dada Ayam Fillet</p>
+                </div>
+
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={onLaunchOwnerDemo}
+                    disabled={demoLoading}
+                    aria-label="Jalankan simulasi preset di dasbor demo"
+                    className={cn(
+                      FOCUS,
+                      'grid size-10 place-items-center rounded-full bg-[#f1f8f3] text-[#0d3521] hover:scale-105 transition-transform cursor-pointer disabled:opacity-60'
+                    )}
+                  >
+                    <Play size={15} className="fill-current ml-0.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode(prev => (prev === 'normal' ? 'shock' : 'normal'))}
+                    aria-label="Ubah pratinjau skenario Ayam +25%"
+                    className={cn(
+                      FOCUS,
+                      'grid size-10 place-items-center rounded-full bg-[#165736] text-[#eef6f1] hover:bg-[#1d7347] hover:scale-105 transition-[transform,background-color] cursor-pointer'
+                    )}
+                  >
+                    <Sliders size={15} />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

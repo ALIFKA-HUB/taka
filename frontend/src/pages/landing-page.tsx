@@ -2,16 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+  Activity,
   ArrowRight,
   ArrowUpRight,
-  Bell,
   CheckCircle2,
   ChefHat,
   Loader2,
+  Lock,
   Plus,
   Search,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { TakaLogoMark } from '@/components/brand/taka-mascot';
@@ -68,14 +68,14 @@ const FAQ_ITEMS: FaqItem[] = [
     id: 'yield',
     question: 'Kenapa susut masak AP ke EP sangat memengaruhi HPP kuliner?',
     answer:
-      'Bahan mentah yang dibeli di pasar (As Purchased) menyusut saat dikupas, dibuang tulang, atau digoreng menjadi berat siap saji (Edible Portion). Jika 1 kg dada ayam seharga Rp 42.000 hanya menyisakan 800 g matang (yield 80%), biaya efektif riilnya menjadi Rp 52,5/g atau 25% lebih mahal. Taka mengonversi ini otomatis dengan aritmetika desimal eksak.',
+      'Bahan mentah yang dibeli di pasar (As Purchased) menyusut saat dikupas, dibuang tulang, atau digoreng menjadi berat siap saji (Edible Portion). Jika 1 kg dada ayam seharga Rp 48.000 hanya menyisakan 800 g matang (yield 80%), biaya efektif riilnya menjadi Rp 60/g atau 25% lebih mahal. Taka mengonversi ini otomatis dengan aritmetika desimal eksak.',
     keywords: 'yield susut ap ep ayam hpp rendemen desimal',
   },
   {
     id: 'rbac',
     question: 'Apakah staf dapur benar-benar tidak bisa melihat modal dan margin?',
     answer:
-      'Benar. Isolasi peran RBAC ditegakkan langsung di backend Go dan DTO respons API. Akun STAFF diblokir 403 pada seluruh endpoint finansial, dan endpoint dapur (/api/v1/staff/recipes) hanya mengirim gramasi takaran, batch scaling 1x sampai 50x, serta catatan SOP tanpa field HPP, harga beli, atau margin.',
+      'Benar. Isolasi peran RBAC ditegakkan langsung di backend Go dan DTO respons API. Akun STAFF diblokir 403 pada seluruh endpoint finansial, dan endpoint dapur (/api/v1/staff/recipes) hanya mengirim gramasi takaran, batch scaling 1x sampai 500x porsi, serta catatan SOP tanpa field HPP, harga beli, atau margin.',
     keywords: 'staff dapur rbac hpp bocor modal keamanan isolasi',
   },
   {
@@ -200,7 +200,7 @@ export function LandingPage() {
     : {
         initial: { opacity: 0, y: 18 },
         whileInView: { opacity: 1, y: 0 },
-        viewport: { once: true, amount: 0.16 },
+        viewport: { once: true, amount: 0.04 },
         transition: { duration: 0.5, ease: EASE_OUT },
       };
 
@@ -701,46 +701,70 @@ export function LandingPage() {
                   </p>
                 </div>
 
-                {/* Right Dark Pine Mobile Alert Hardware Preview */}
+                {/* Right Dark Pine Responsive Mobile Web Browser Preview (100% Real App Views) */}
                 <div className="lg:col-span-5 flex justify-center lg:justify-end">
-                  <div className="w-full max-w-[340px] rounded-t-[40px] bg-[#04291a] px-6 pt-5 pb-8 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.14),0_-10px_40px_-10px_rgb(4_41_26/0.6)]">
-                    {/* Dynamic Notch */}
-                    <div className="mx-auto h-5 w-24 rounded-full bg-[#02170e]" />
-                    <div className="mt-5 text-center">
-                      <p className="font-mono text-[11px] text-white/65">Senin, 28 Desember</p>
-                      <p className="mt-0.5 text-[42px] font-extrabold leading-none tracking-[-0.04em] text-white num-tabular">
-                        07:02
-                      </p>
+                  <div className="w-full max-w-[348px] rounded-t-[36px] bg-[#04291a] px-5 pt-4 pb-6 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.14),0_-10px_40px_-10px_rgb(4_41_26/0.6)]">
+                    {/* Mobile Browser URL Bar */}
+                    <div className="mx-auto flex items-center justify-center gap-1.5 rounded-full bg-[#02170e] px-3.5 py-1.5 font-mono text-[11px] text-white/75">
+                      <Lock className="h-3 w-3 text-[#c9f25b]" />
+                      <span>taka-murex.vercel.app</span>
                     </div>
 
-                    {/* Stacked Notification Cards */}
-                    <div className="mt-6 space-y-2.5">
+                    {/* App Mobile Header */}
+                    <div className="mt-4 flex items-center justify-between px-1">
+                      <div className="flex items-center gap-2">
+                        <TakaLogoMark size={22} onDark />
+                        <span className="text-[13.5px] font-semibold text-white">
+                          Taka Mobile Web
+                        </span>
+                      </div>
+                      <span className="rounded-full bg-[#c9f25b]/15 px-2 py-0.5 font-mono text-[10px] font-medium text-[#c9f25b]">
+                        RESPONSIF
+                      </span>
+                    </div>
+
+                    {/* Stacked Real In-App Cards with Live Neon DB Numbers */}
+                    <div className="mt-3.5 space-y-2.5">
                       <div className="rounded-[18px] bg-white/10 p-3.5 backdrop-blur-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)]">
                         <div className="flex items-center justify-between gap-2 text-[11px]">
                           <span className="inline-flex items-center gap-1.5 font-semibold text-[#c9f25b]">
-                            <Bell className="h-3 w-3" />
-                            Taka Alert · 06:45
+                            <Activity className="h-3.5 w-3.5" />
+                            Simulator Shock
                           </span>
-                          <span className="font-mono text-white/60">AYAM +25%</span>
+                          <span className="font-mono text-white/70">AYAM +25% · CABAI +80%</span>
                         </div>
                         <p className="mt-1.5 text-[12.5px] leading-[1.45] text-white/92">
-                          Margin Nasi Ayam Geprek turun ke 17,2%. Opsi A siap: naikkan harga ke Rp
-                          19.000 (+Rp 1.500).
+                          Margin Nasi Ayam Geprek turun ke{' '}
+                          <strong className="font-mono text-[#fca5a5]">4,14% (KRITIS)</strong>. Opsi
+                          A Ceiling Rp500: naikkan jual ke{' '}
+                          <strong className="font-mono text-[#c9f25b]">Rp 24.000</strong>.
                         </p>
                       </div>
 
                       <div className="rounded-[18px] bg-white/8 p-3.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1)]">
                         <div className="flex items-center justify-between gap-2 text-[11px]">
                           <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                            <Sparkles className="h-3 w-3 text-[#c9f25b]" />
-                            Mode Dapur · Siap
+                            <ChefHat className="h-3.5 w-3.5 text-[#c9f25b]" />
+                            Mode Dapur Staff
                           </span>
-                          <span className="font-mono text-[#c9f25b]">0% HPP</span>
+                          <span className="font-mono text-[#c9f25b]">0% HPP · 10x</span>
                         </div>
-                        <p className="mt-1 text-[12px] text-white/78">
-                          Batch 25 porsi katering terkalibrasi otomatis untuk tim dapur pagi.
+                        <p className="mt-1 text-[12px] leading-[1.45] text-white/80">
+                          Dada Ayam Fillet: <span className="font-mono text-white">1.200 g</span>{' '}
+                          saji (ambil mentah gudang{' '}
+                          <span className="font-mono text-[#c9f25b]">1.500 g</span>).
                         </p>
                       </div>
+                    </div>
+
+                    {/* Real Mobile Bottom Navigation Mirror */}
+                    <div className="mt-3.5 grid grid-cols-4 gap-1 rounded-[14px] bg-[#02170e]/90 p-1.5 text-center font-mono text-[10px] text-white/65">
+                      <span className="rounded-[10px] bg-white/12 py-1.5 font-semibold text-[#c9f25b]">
+                        Dasbor
+                      </span>
+                      <span className="py-1.5">Simulasi</span>
+                      <span className="py-1.5">Resep</span>
+                      <span className="py-1.5">Bahan</span>
                     </div>
                   </div>
                 </div>
