@@ -10,9 +10,12 @@ import {
   ArrowRight,
   CheckCircle2,
   ChefHat,
+  Eye,
+  EyeOff,
   Loader2,
   ShieldCheck,
   Store,
+  User,
   UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -40,12 +43,41 @@ const BUSINESS_CATEGORIES = [
   'Jajanan / Lainnya',
 ];
 
+const BUSINESS_GOALS = [
+  'Cari tahu untung asli tiap menu',
+  'Jaga harga saat bahan naik',
+  'Rapikan takaran & SOP dapur',
+];
+
 const FIXED_COST_PRESETS = [
   { label: 'Isi Nanti (Rp 0)', value: 0 },
   { label: 'Rp 2 jt', value: 2000000 },
   { label: 'Rp 4,5 jt', value: 4500000 },
   { label: 'Rp 8 jt', value: 8000000 },
 ];
+
+const REGISTER_STEP_META: Record<1 | 2 | 3 | 4, { badge: string; tag: string; title: string }> = {
+  1: {
+    badge: 'Langkah 1 dari 4',
+    tag: 'Buat Akun',
+    title: 'Buat Akun Taka Dulu',
+  },
+  2: {
+    badge: 'Wawancara 1 dari 3',
+    tag: 'Profil Usaha',
+    title: 'Kenalan Sama Usahamu',
+  },
+  3: {
+    badge: 'Wawancara 2 dari 3',
+    tag: 'Opsional · Boleh Lewati',
+    title: 'Biaya Tetap & Fokus Utama',
+  },
+  4: {
+    badge: 'Wawancara 3 dari 3',
+    tag: 'Opsional · Langkah Terakhir',
+    title: 'Masak Sendiri atau Ada Tim?',
+  },
+};
 
 function FieldBadge({ required }: { required?: boolean }) {
   return required ? (
@@ -69,14 +101,16 @@ export function LoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [selectedDemo, setSelectedDemo] = useState<'OWNER' | 'STAFF' | null>(null);
 
-  // 2-step onboarding state for brand-new empty workspace
-  const [regStep, setRegStep] = useState<1 | 2>(1);
-  const [workspaceName, setWorkspaceName] = useState('');
-  const [businessType, setBusinessType] = useState('');
-  const [ownerName, setOwnerName] = useState('');
+  // Account-first + 3-step conversational onboarding state for brand-new empty workspace
+  const [regStep, setRegStep] = useState<1 | 2 | 3 | 4>(1);
   const [ownerEmail, setOwnerEmail] = useState('');
   const [ownerPassword, setOwnerPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [ownerName, setOwnerName] = useState('');
+  const [workspaceName, setWorkspaceName] = useState('');
+  const [businessType, setBusinessType] = useState('');
   const [fixedCostInput, setFixedCostInput] = useState('0');
+  const [primaryGoal, setPrimaryGoal] = useState('');
   const [addStaffNow, setAddStaffNow] = useState(false);
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
@@ -143,18 +177,11 @@ export function LoginPage() {
     );
   };
 
-  const handleNextRegisterStep = (e: React.FormEvent) => {
+  const handleStep1Next = (e: React.FormEvent) => {
     e.preventDefault();
     setServerError(null);
-    if (workspaceName.trim().length < 2) {
-      setServerError('Nama usaha wajib diisi (minimal 2 karakter).');
-      return;
-    }
-    if (ownerName.trim().length < 2) {
-      setServerError('Nama pemilik wajib diisi (minimal 2 karakter).');
-      return;
-    }
-    if (!ownerEmail.trim().includes('@') || !ownerEmail.trim().includes('.')) {
+    const trimmedEmail = ownerEmail.trim();
+    if (!trimmedEmail.includes('@') || !trimmedEmail.includes('.')) {
       setServerError('Masukkan alamat email yang valid.');
       return;
     }
@@ -163,6 +190,31 @@ export function LoginPage() {
       return;
     }
     setRegStep(2);
+  };
+
+  const handleStep2Next = (e: React.FormEvent) => {
+    e.preventDefault();
+    setServerError(null);
+    if (ownerName.trim().length < 2) {
+      setServerError('Nama pemilik wajib diisi (minimal 2 karakter).');
+      return;
+    }
+    if (workspaceName.trim().length < 2) {
+      setServerError('Nama usaha / kedai wajib diisi (minimal 2 karakter).');
+      return;
+    }
+    setRegStep(3);
+  };
+
+  const handleStep3Next = (e: React.FormEvent) => {
+    e.preventDefault();
+    setServerError(null);
+    const parsedFixedCost = Number(fixedCostInput.replace(/[^\d]/g, '')) || 0;
+    if (parsedFixedCost < 0) {
+      setServerError('Biaya tetap bulanan tidak boleh negatif.');
+      return;
+    }
+    setRegStep(4);
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -177,7 +229,7 @@ export function LoginPage() {
 
     if (addStaffNow) {
       if (staffName.trim().length < 2) {
-        setServerError('Nama staf dapur minimal 2 karakter (atau matikan opsi staf dulu).');
+        setServerError('Nama staf dapur minimal 2 karakter (atau pilih "Masak Sendiri Dulu").');
         return;
       }
       if (!staffEmail.trim().includes('@') || !staffEmail.trim().includes('.')) {
@@ -210,12 +262,15 @@ export function LoginPage() {
             }
           : {}),
       });
-      if (businessType) {
-        try {
+      try {
+        if (businessType) {
           window.localStorage.setItem(`takarmargin-biztype-${res.workspace.id}`, businessType);
-        } catch {
-          // ignore storage errors
         }
+        if (primaryGoal) {
+          window.localStorage.setItem(`takarmargin-goal-${res.workspace.id}`, primaryGoal);
+        }
+      } catch {
+        // ignore storage errors
       }
       toast.success(
         res.staff_created
@@ -224,15 +279,20 @@ export function LoginPage() {
       );
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setServerError(
-        err instanceof ApiError ? err.message : 'Gagal membuat akun usaha baru. Silakan coba lagi.'
-      );
+      const msg =
+        err instanceof ApiError ? err.message : 'Gagal membuat akun usaha baru. Silakan coba lagi.';
+      setServerError(msg);
+      if (err instanceof ApiError && err.status === 409 && !msg.toLowerCase().includes('staf')) {
+        setRegStep(1);
+      }
     } finally {
       setRegSubmitting(false);
     }
   };
 
-  const hasOptionalStep2Input = Number(fixedCostInput.replace(/[^\d]/g, '')) > 0 || addStaffNow;
+  const firstOwnerName = ownerName.trim().split(/\s+/)[0] || 'kamu';
+  const stepMeta = REGISTER_STEP_META[regStep];
+  const hasStep3Input = Number(fixedCostInput.replace(/[^\d]/g, '')) > 0 || Boolean(primaryGoal);
 
   return (
     <div className="min-h-[100dvh] bg-[var(--background)] p-3 md:p-[14px] grid grid-cols-1 lg:grid-cols-12 gap-[14px]">
@@ -534,22 +594,36 @@ export function LoginPage() {
                   exit={{ opacity: 0, x: -8 }}
                   transition={{ duration: 0.2 }}
                 >
+                  {/* 4-Segment Progress Bar */}
+                  <div className="mb-4 grid grid-cols-4 gap-1.5" aria-hidden="true">
+                    {([1, 2, 3, 4] as const).map(n => (
+                      <div
+                        key={n}
+                        className={`h-1.5 rounded-full transition-colors duration-300 ${
+                          n <= regStep ? 'bg-[#1d7347] dark:bg-[#7bd93a]' : 'bg-[var(--muted)]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+
                   {/* Step Header */}
                   <div className="mb-4 flex items-center justify-between gap-3">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-[var(--fy-100)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--fy-accent-ink)]">
-                          Langkah {regStep} dari 2
+                          {stepMeta.badge}
                         </span>
-                        <span className="text-[11.5px] text-[var(--fy-faint)]">
-                          {regStep === 1 ? 'Data Utama' : 'Boleh Lewati'}
-                        </span>
+                        <span className="text-[11.5px] text-[var(--fy-faint)]">{stepMeta.tag}</span>
                       </div>
                       <h2 className="mt-1.5 text-[22px] font-semibold tracking-[-0.03em] text-[var(--foreground)]">
-                        {regStep === 1 ? 'Buat Ruang Usaha Baru' : 'Atur Awal (Opsional)'}
+                        {stepMeta.title}
                       </h2>
                     </div>
-                    <TakaMascot mood="happy" size={48} label="Taka membantu pendaftaran" />
+                    <TakaMascot
+                      mood={regStep === 3 ? 'thinking' : 'happy'}
+                      size={48}
+                      label="Taka memandu pendaftaran"
+                    />
                   </div>
 
                   {serverError && (
@@ -562,72 +636,27 @@ export function LoginPage() {
                     </div>
                   )}
 
-                  {regStep === 1 ? (
-                    <form onSubmit={handleNextRegisterStep} className="space-y-3.5" noValidate>
-                      <div>
-                        <label
-                          htmlFor="reg-ws"
-                          className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1"
-                        >
-                          Nama Usaha / Kedai
-                          <FieldBadge required />
-                        </label>
-                        <Input
-                          id="reg-ws"
-                          value={workspaceName}
-                          onChange={e => setWorkspaceName(e.target.value)}
-                          placeholder="Contoh: Warung Ayam Bakar Bu Sari"
-                          className="h-11"
-                        />
-                      </div>
+                  <AnimatePresence mode="wait">
+                    {regStep === 1 && (
+                      <motion.form
+                        key="reg-step-1"
+                        initial={{ opacity: 0, x: 10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -10 }}
+                        transition={{ duration: 0.18 }}
+                        onSubmit={handleStep1Next}
+                        className="space-y-4"
+                        noValidate
+                      >
+                        <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+                          Cukup masukkan email dan kata sandi dulu. Setelah ini, Taka akan tanya 3
+                          pertanyaan singkat untuk menyiapkan ruang usahamu.
+                        </p>
 
-                      <div>
-                        <span className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1.5">
-                          Jenis Usaha Kuliner
-                          <FieldBadge />
-                        </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {BUSINESS_CATEGORIES.map(cat => {
-                            const active = businessType === cat;
-                            return (
-                              <button
-                                key={cat}
-                                type="button"
-                                onClick={() => setBusinessType(active ? '' : cat)}
-                                className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
-                                  active
-                                    ? 'bg-[#1d7347] text-white dark:bg-[#7bd93a] dark:text-[#04291a]'
-                                    : 'bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                                }`}
-                              >
-                                {cat}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="reg-owner"
-                            className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1"
-                          >
-                            Nama Pemilik
-                            <FieldBadge required />
-                          </label>
-                          <Input
-                            id="reg-owner"
-                            value={ownerName}
-                            onChange={e => setOwnerName(e.target.value)}
-                            placeholder="Contoh: Sari Wijaya"
-                            className="h-11"
-                          />
-                        </div>
                         <div>
                           <label
                             htmlFor="reg-email"
-                            className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1"
+                            className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1.5"
                           >
                             Alamat Email
                             <FieldBadge required />
@@ -638,105 +667,311 @@ export function LoginPage() {
                             autoComplete="email"
                             value={ownerEmail}
                             onChange={e => setOwnerEmail(e.target.value)}
-                            placeholder="sari@warungku.id"
+                            placeholder="nama@usahamu.id"
+                            className="h-12"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="reg-pass"
+                            className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+                          >
+                            Kata Sandi
+                            <FieldBadge required />
+                          </label>
+                          <div className="relative">
+                            <Input
+                              id="reg-pass"
+                              type={showRegPassword ? 'text' : 'password'}
+                              autoComplete="new-password"
+                              value={ownerPassword}
+                              onChange={e => setOwnerPassword(e.target.value)}
+                              placeholder="Minimal 8 karakter"
+                              className="h-12 pr-11"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowRegPassword(v => !v)}
+                              aria-label={showRegPassword ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                            >
+                              {showRegPassword ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <Button type="submit" className="w-full mt-2" size="lg">
+                          Lanjut Kenalan
+                          <ArrowRight className="h-4 w-4" />
+                        </Button>
+                      </motion.form>
+                    )}
+
+                    {regStep === 2 && (
+                      <motion.form
+                        key="reg-step-2"
+                        initial={{ opacity: 0, x: 10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -10 }}
+                        transition={{ duration: 0.18 }}
+                        onSubmit={handleStep2Next}
+                        className="space-y-3.5"
+                        noValidate
+                      >
+                        <div className="rounded-[14px] bg-[var(--muted)]/80 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
+                          &ldquo;Halo! Biar makin akrab, siapa nama kamu dan apa nama kedai atau
+                          usaha kuliner yang sedang dijalankan?&rdquo;
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="reg-owner"
+                            className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1"
+                          >
+                            Nama Kamu / Pemilik
+                            <FieldBadge required />
+                          </label>
+                          <Input
+                            id="reg-owner"
+                            value={ownerName}
+                            onChange={e => setOwnerName(e.target.value)}
+                            placeholder="Contoh: Sari Wijaya"
                             className="h-11"
                           />
                         </div>
-                      </div>
 
-                      <div>
-                        <label
-                          htmlFor="reg-pass"
-                          className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1"
-                        >
-                          Kata Sandi
-                          <FieldBadge required />
-                        </label>
-                        <Input
-                          id="reg-pass"
-                          type="password"
-                          autoComplete="new-password"
-                          value={ownerPassword}
-                          onChange={e => setOwnerPassword(e.target.value)}
-                          placeholder="Minimal 8 karakter"
-                          className="h-11"
-                        />
-                      </div>
-
-                      <Button type="submit" className="w-full mt-2" size="lg">
-                        Lanjut ke Langkah 2
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </form>
-                  ) : (
-                    <form onSubmit={handleRegisterSubmit} className="space-y-4" noValidate>
-                      {/* Optional Monthly Fixed Cost */}
-                      <div className="rounded-[16px] bg-[var(--muted)]/80 p-3.5 space-y-2.5">
-                        <label
-                          htmlFor="reg-fixed"
-                          className="flex items-center text-[13px] font-semibold text-[var(--foreground)]"
-                        >
-                          Biaya Tetap per Bulan (Rp)
-                          <FieldBadge />
-                        </label>
-                        <p className="text-[12px] leading-relaxed text-[var(--muted-foreground)]">
-                          Misalnya sewa tempat, listrik, &amp; gaji tetap bulanan. Dipakai untuk
-                          menghitung <strong>Target Balik Modal (BEP)</strong>. Boleh dibiarkan Rp 0
-                          dan diisi nanti.
-                        </p>
-                        <Input
-                          id="reg-fixed"
-                          type="number"
-                          min={0}
-                          step={50000}
-                          value={fixedCostInput}
-                          onChange={e => setFixedCostInput(e.target.value)}
-                          placeholder="0"
-                          className="h-11 num-tabular"
-                        />
-                        <div className="flex flex-wrap gap-1.5">
-                          {FIXED_COST_PRESETS.map(p => (
-                            <button
-                              key={p.value}
-                              type="button"
-                              onClick={() => setFixedCostInput(String(p.value))}
-                              className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
-                                Number(fixedCostInput) === p.value
-                                  ? 'bg-[#1d7347] text-white dark:bg-[#7bd93a] dark:text-[#04291a]'
-                                  : 'bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                              }`}
-                            >
-                              {p.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Optional Kitchen Staff Account */}
-                      <div className="rounded-[16px] bg-[var(--muted)]/80 p-3.5 space-y-3">
-                        <label className="flex items-start justify-between gap-3 cursor-pointer">
-                          <div>
-                            <span className="flex items-center text-[13px] font-semibold text-[var(--foreground)]">
-                              <UserPlus className="h-3.5 w-3.5 mr-1.5 text-[var(--fy-accent-ink)]" />
-                              Sekalian Buat Akun Staf Dapur?
-                              <FieldBadge />
-                            </span>
-                            <span className="block text-[12px] text-[var(--muted-foreground)] mt-0.5">
-                              Staf dapur hanya bisa melihat takaran resep &amp; SOP tanpa info modal
-                              atau keuntungan. Bisa juga ditambah nanti di menu{' '}
-                              <strong>Tim Dapur</strong>.
-                            </span>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={addStaffNow}
-                            onChange={e => setAddStaffNow(e.target.checked)}
-                            className="mt-1 h-4 w-4 accent-[#1d7347] cursor-pointer shrink-0"
+                        <div>
+                          <label
+                            htmlFor="reg-ws"
+                            className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1"
+                          >
+                            Nama Usaha / Kedai
+                            <FieldBadge required />
+                          </label>
+                          <Input
+                            id="reg-ws"
+                            value={workspaceName}
+                            onChange={e => setWorkspaceName(e.target.value)}
+                            placeholder="Contoh: Warung Ayam Bakar Bu Sari"
+                            className="h-11"
                           />
-                        </label>
+                        </div>
+
+                        <div>
+                          <span className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1.5">
+                            Jenis Usaha Kuliner
+                            <FieldBadge />
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {BUSINESS_CATEGORIES.map(cat => {
+                              const active = businessType === cat;
+                              return (
+                                <button
+                                  key={cat}
+                                  type="button"
+                                  onClick={() => setBusinessType(active ? '' : cat)}
+                                  className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-[#1d7347] text-white dark:bg-[#7bd93a] dark:text-[#04291a]'
+                                      : 'bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                                  }`}
+                                >
+                                  {cat}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 pt-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="lg"
+                            onClick={() => {
+                              setServerError(null);
+                              setRegStep(1);
+                            }}
+                          >
+                            <ArrowLeft className="h-4 w-4" />
+                            Kembali
+                          </Button>
+                          <Button type="submit" size="lg" className="flex-1">
+                            Lanjut
+                            <ArrowRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </motion.form>
+                    )}
+
+                    {regStep === 3 && (
+                      <motion.form
+                        key="reg-step-3"
+                        initial={{ opacity: 0, x: 10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -10 }}
+                        transition={{ duration: 0.18 }}
+                        onSubmit={handleStep3Next}
+                        className="space-y-4"
+                        noValidate
+                      >
+                        <div className="rounded-[14px] bg-[var(--muted)]/80 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
+                          &ldquo;Oke {firstOwnerName}! Kira-kira berapa biaya tetap bulanan{' '}
+                          <strong className="text-[var(--foreground)]">{workspaceName}</strong>?
+                          Semua di halaman ini opsional, boleh langsung dilewati.&rdquo;
+                        </div>
+
+                        <div className="rounded-[16px] bg-[var(--muted)]/70 p-3.5 space-y-2.5">
+                          <label
+                            htmlFor="reg-fixed"
+                            className="flex items-center text-[13px] font-semibold text-[var(--foreground)]"
+                          >
+                            Biaya Tetap per Bulan (Rp)
+                            <FieldBadge />
+                          </label>
+                          <p className="text-[12px] leading-relaxed text-[var(--muted-foreground)]">
+                            Sewa tempat, listrik, &amp; gaji tetap bulanan — dipakai untuk hitung{' '}
+                            <strong>Target Balik Modal (BEP)</strong>.
+                          </p>
+                          <Input
+                            id="reg-fixed"
+                            type="number"
+                            min={0}
+                            step={50000}
+                            value={fixedCostInput}
+                            onChange={e => setFixedCostInput(e.target.value)}
+                            placeholder="0"
+                            className="h-11 num-tabular"
+                          />
+                          <div className="flex flex-wrap gap-1.5">
+                            {FIXED_COST_PRESETS.map(p => (
+                              <button
+                                key={p.value}
+                                type="button"
+                                onClick={() => setFixedCostInput(String(p.value))}
+                                className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                                  Number(fixedCostInput) === p.value
+                                    ? 'bg-[#1d7347] text-white dark:bg-[#7bd93a] dark:text-[#04291a]'
+                                    : 'bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                                }`}
+                              >
+                                {p.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1.5">
+                            Apa yang paling ingin kamu bereskan dulu?
+                            <FieldBadge />
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {BUSINESS_GOALS.map(goal => {
+                              const active = primaryGoal === goal;
+                              return (
+                                <button
+                                  key={goal}
+                                  type="button"
+                                  onClick={() => setPrimaryGoal(active ? '' : goal)}
+                                  className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-[#1d7347] text-white dark:bg-[#7bd93a] dark:text-[#04291a]'
+                                      : 'bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                                  }`}
+                                >
+                                  {goal}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 pt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="lg"
+                            onClick={() => {
+                              setServerError(null);
+                              setRegStep(2);
+                            }}
+                          >
+                            <ArrowLeft className="h-4 w-4" />
+                            Kembali
+                          </Button>
+                          <Button type="submit" size="lg" className="flex-1">
+                            {hasStep3Input ? 'Lanjut' : 'Lewati Dulu'}
+                            <ArrowRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </motion.form>
+                    )}
+
+                    {regStep === 4 && (
+                      <motion.form
+                        key="reg-step-4"
+                        initial={{ opacity: 0, x: 10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -10 }}
+                        transition={{ duration: 0.18 }}
+                        onSubmit={handleRegisterSubmit}
+                        className="space-y-4"
+                        noValidate
+                      >
+                        <div className="rounded-[14px] bg-[var(--muted)]/80 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
+                          &ldquo;Satu pertanyaan terakhir {firstOwnerName}: di dapur nanti masak
+                          sendiri dulu atau sekalian mau buatkan akun khusus Staf Dapur?&rdquo;
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setAddStaffNow(false)}
+                            className={`rounded-[16px] p-3.5 text-left transition-all cursor-pointer fy-focus-ring ${
+                              !addStaffNow
+                                ? 'bg-[var(--fy-100)] shadow-[inset_0_0_0_1.5px_var(--fy-outline-stroke)]'
+                                : 'bg-[var(--muted)] hover:bg-[var(--fy-100)]/50'
+                            }`}
+                          >
+                            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--foreground)]">
+                              <User className="h-4 w-4 text-[var(--fy-accent-ink)]" />
+                              Masak Sendiri Dulu
+                            </span>
+                            <span className="block text-[11.5px] text-[var(--muted-foreground)] mt-1 leading-snug">
+                              Langsung masuk dasbor. Akun staf bisa ditambah nanti di Tim Dapur.
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setAddStaffNow(true)}
+                            className={`rounded-[16px] p-3.5 text-left transition-all cursor-pointer fy-focus-ring ${
+                              addStaffNow
+                                ? 'bg-[var(--fy-100)] shadow-[inset_0_0_0_1.5px_var(--fy-outline-stroke)]'
+                                : 'bg-[var(--muted)] hover:bg-[var(--fy-100)]/50'
+                            }`}
+                          >
+                            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--foreground)]">
+                              <UserPlus className="h-4 w-4 text-[var(--fy-accent-ink)]" />
+                              Buat Akun Staf
+                            </span>
+                            <span className="block text-[11.5px] text-[var(--muted-foreground)] mt-1 leading-snug">
+                              Staf hanya lihat takaran &amp; SOP tanpa bocor modal/untung.
+                            </span>
+                          </button>
+                        </div>
 
                         {addStaffNow && (
-                          <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+                          <div className="rounded-[16px] bg-[var(--muted)]/80 p-3.5 space-y-2.5">
+                            <p className="text-[12px] font-semibold text-[var(--foreground)]">
+                              Data Login Staf Dapur
+                            </p>
                             <Input
                               value={staffName}
                               onChange={e => setStaffName(e.target.value)}
@@ -761,52 +996,51 @@ export function LoginPage() {
                             </div>
                           </div>
                         )}
-                      </div>
 
-                      <div className="rounded-[12px] bg-[var(--fy-100)]/65 px-3.5 py-2.5 text-[12px] text-[var(--fy-accent-ink)] flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span>
-                          Usaha <strong>{workspaceName}</strong> akan dibuat kosong bersih (
-                          {formatIDR(Number(fixedCostInput) || 0)}/bln) + panduan tur dasbor
-                          otomatis.
-                        </span>
-                      </div>
+                        <div className="rounded-[12px] bg-[var(--fy-100)]/65 px-3.5 py-2.5 text-[12px] text-[var(--fy-accent-ink)] flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          <span>
+                            Ruang usaha <strong>{workspaceName}</strong> siap dibuat (
+                            {formatIDR(Number(fixedCostInput) || 0)}/bln) + Tur Panduan otomatis.
+                          </span>
+                        </div>
 
-                      <div className="flex items-center gap-2.5 pt-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="lg"
-                          onClick={() => {
-                            setServerError(null);
-                            setRegStep(1);
-                          }}
-                          disabled={regSubmitting}
-                        >
-                          <ArrowLeft className="h-4 w-4" />
-                          Kembali
-                        </Button>
-                        <Button type="submit" size="lg" className="flex-1" disabled={regSubmitting}>
-                          {regSubmitting ? (
-                            <>
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              Menyiapkan Usaha...
-                            </>
-                          ) : hasOptionalStep2Input ? (
-                            <>
-                              Buat Usaha &amp; Masuk
-                              <ArrowRight className="h-4 w-4" />
-                            </>
-                          ) : (
-                            <>
-                              Lewati &amp; Masuk Dasbor
-                              <ArrowRight className="h-4 w-4" />
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </form>
-                  )}
+                        <div className="flex items-center gap-2.5 pt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="lg"
+                            onClick={() => {
+                              setServerError(null);
+                              setRegStep(3);
+                            }}
+                            disabled={regSubmitting}
+                          >
+                            <ArrowLeft className="h-4 w-4" />
+                            Kembali
+                          </Button>
+                          <Button
+                            type="submit"
+                            size="lg"
+                            className="flex-1"
+                            disabled={regSubmitting}
+                          >
+                            {regSubmitting ? (
+                              <>
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                Menyiapkan Usaha...
+                              </>
+                            ) : (
+                              <>
+                                Selesai &amp; Masuk Dasbor
+                                <ArrowRight className="h-4 w-4" />
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      </motion.form>
+                    )}
+                  </AnimatePresence>
                 </motion.div>
               )}
             </AnimatePresence>
