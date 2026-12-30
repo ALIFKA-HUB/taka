@@ -54,6 +54,7 @@ func NewRouter(d RouterDeps) (*gin.Engine, error) {
 		// Public endpoints
 		v1.GET("/health", d.AuthHandler.Health)
 		v1.POST("/auth/login", d.LoginLimiter.Middleware(), d.AuthHandler.Login)
+		v1.POST("/auth/register", d.LoginLimiter.Middleware(), d.AuthHandler.Register)
 
 		// Authenticated endpoints (OWNER + STAFF)
 		authed := v1.Group("")
@@ -75,6 +76,9 @@ func NewRouter(d RouterDeps) (*gin.Engine, error) {
 			owner.Use(middleware.RequireRole(model.RoleOwner))
 			{
 				owner.PATCH("/workspace/settings", d.AuthHandler.UpdateWorkspaceSettings)
+				owner.GET("/workspace/staff", d.AuthHandler.ListStaff)
+				owner.POST("/workspace/staff", d.AuthHandler.CreateStaff)
+				owner.DELETE("/workspace/staff/:id", d.AuthHandler.DeleteStaff)
 
 				owner.GET("/ingredients", d.IngHandler.List)
 				owner.POST("/ingredients", d.IngHandler.Create)

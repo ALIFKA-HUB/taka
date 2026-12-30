@@ -382,6 +382,14 @@ export function LandingPage() {
                       <ArrowUpRight className="h-4 w-4" strokeWidth={2.2} />
                     </span>
                   </button>
+
+                  <Link
+                    to="/login?mode=register"
+                    className="inline-flex h-12 items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold text-[var(--lp-fg)] hover:text-[#08a35b] transition-colors fy-focus-ring"
+                  >
+                    <span>Buat Usaha Baru</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
                 </motion.div>
 
                 {/* Verified Stack Proof Line */}
@@ -688,10 +696,10 @@ export function LandingPage() {
                     </button>
 
                     <Link
-                      to="/login"
+                      to="/login?mode=register"
                       className="inline-flex h-12 items-center gap-2 rounded-full bg-white/12 px-6 text-[15px] font-semibold text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.32)] hover:bg-white/20 transition-colors fy-focus-ring"
                     >
-                      <span>Halaman Login</span>
+                      <span>Buat Usaha Baru</span>
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                   </div>

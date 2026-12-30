@@ -6,17 +6,23 @@ import {
   ArrowUpRight,
   ChevronRight,
   ChevronUp,
+  HelpCircle,
   History,
+  Package,
   Pencil,
   Play,
   Plus,
   Search,
   ShieldCheck,
   Sliders,
+  Sparkles,
+  Users,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { updateWorkspaceSettingsRequest } from '@/features/auth/api/auth-api';
+import { DashboardTour } from '@/features/onboarding/components/dashboard-tour';
 import { fetchOwnerRecipes } from '@/features/recipes/api/recipes-api';
 import { fetchPriceLogs } from '@/features/ingredients/api/ingredients-api';
 import { fetchIngredientSensitivity } from '@/features/simulator/api/simulator-api';
@@ -68,13 +74,14 @@ function getInitials(name: string): string {
 }
 
 export function DashboardPage() {
-  const { workspace, refreshSession } = useAuth();
+  const { user, workspace, refreshSession } = useAuth();
   const navigate = useNavigate();
   const prefersReduced = useReducedMotion();
   const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
   const [sensitivity, setSensitivity] = useState<SensitivityItem[]>([]);
   const [recentLogs, setRecentLogs] = useState<PriceLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tourOpen, setTourOpen] = useState(false);
 
   const [statusFilter, setStatusFilter] = useState<'ALL' | MarginStatus>('ALL');
   const [search, setSearch] = useState('');
@@ -82,6 +89,20 @@ export function DashboardPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fixedCostInput, setFixedCostInput] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // Auto-open guided tour once for newly registered workspaces
+  useEffect(() => {
+    if (!workspace?.id || loading) return;
+    const key = `takarmargin-tour-pending-${workspace.id}`;
+    try {
+      if (window.localStorage.getItem(key) === '1') {
+        window.localStorage.removeItem(key);
+        setTourOpen(true);
+      }
+    } catch {
+      // ignore storage restrictions
+    }
+  }, [workspace?.id, loading]);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -211,199 +232,315 @@ export function DashboardPage() {
       >
         <div>
           <h1 className="text-[30px] md:text-[38px] font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--foreground)]">
-            Dasbor Margin
+            Dasbor Utama
           </h1>
           <p className="text-[15px] text-[var(--muted-foreground)] mt-1.5 leading-[1.45]">
-            Pantau HPP pasca yield-loss, titik impas bulanan, dan ketahanan{' '}
+            Pantau modal asli setelah susut masak, target balik modal bulanan, dan keuntungan{' '}
             <span className="font-medium text-[var(--foreground)] num-tabular">
               {kpis.total} menu aktif
             </span>
             .
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button variant="ghost" size="sm" onClick={() => setTourOpen(true)}>
+            <HelpCircle className="h-4 w-4" />
+            Tur Panduan
+          </Button>
           <Link to="/simulator">
-            <Button size="lg">
-              <Activity className="h-[18px] w-[18px]" />
-              Simulasi Price-Shock
+            <Button size="md">
+              <Activity className="h-4 w-4" />
+              Simulasi Harga
             </Button>
           </Link>
           <Link to="/recipes/new">
-            <Button variant="outline" size="lg">
-              <Plus className="h-[18px] w-[18px]" />
+            <Button variant="outline" size="md">
+              <Plus className="h-4 w-4" />
               Tambah Resep
             </Button>
           </Link>
         </div>
       </motion.div>
 
-      {/* Row 1: 4 Staggered Botanical Bento KPI Cards */}
-      <AnimatePresence mode="wait">
-        {loading ? (
-          <motion.div
-            key="kpi-skeleton"
-            initial={prefersReduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={prefersReduced ? undefined : { opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
-          >
-            {[1, 2, 3, 4].map(i => (
-              <Skeleton key={i} className="h-[162px] w-full" />
-            ))}
-          </motion.div>
-        ) : (
-          <motion.div
-            key="kpi-live"
-            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
-          >
-            {/* Card 1: Hero 135deg Forest Gradient */}
-            <motion.div {...cardEnter(0)} className="h-full">
-              <Card variant="hero" lift className="h-full p-5 flex flex-col justify-between">
-                <div className="relative z-10 flex items-start justify-between gap-2">
-                  <h2 className="text-[16.5px] font-medium leading-[1.45] tracking-[-0.015em] text-[#f1f8f3]">
-                    Rata-rata Margin
-                  </h2>
-                  <Link
-                    to="/simulator"
-                    aria-label="Buka Simulator Price-Shock"
-                    className="fy-arrow-btn on-hero"
-                  >
-                    <ArrowUpRight className="h-[18px] w-[18px]" strokeWidth={2} />
-                  </Link>
-                </div>
-                <p className="relative z-10 my-4 text-[42px] xl:text-[46px] font-semibold leading-none tracking-[-0.04em] text-[#f1f8f3] num-tabular">
-                  <AnimatedNumber value={kpis.avgMarginPct} formatter={formatPct} delay={0.08} />
-                </p>
-                <p className="relative z-10 flex items-center gap-2 text-[13px] text-[#b9e6cb] num-tabular">
-                  <span className="inline-flex items-center gap-0.5 rounded-[5px] px-1.5 text-[10.5px] leading-4 shadow-[inset_0_0_0_1px_currentColor]">
-                    30%
-                    <ChevronUp className="h-2.5 w-2.5" strokeWidth={2.5} />
+      {/* Friendly 3-Step Quick-Start Guide for Brand-New Empty Workspaces */}
+      {!loading && recipes.length === 0 && (
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: BENTO_EASE }}
+        >
+          <Card className="p-5 sm:p-6 bg-gradient-to-br from-[var(--fy-100)]/65 via-[var(--card)] to-[var(--card)] ring-1 ring-[#1d7347]/20">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+              <div className="flex items-center gap-3.5">
+                <TakaMascot mood="happy" size={54} label="Taka menyambut usaha baru" />
+                <div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--fy-100)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--fy-accent-ink)]">
+                    <Sparkles className="h-3 w-3" />
+                    Usaha Baru Siap Diisi
                   </span>
-                  Target sehat UMKM
-                </p>
-              </Card>
-            </motion.div>
+                  <h2 className="mt-1 text-[20px] font-semibold tracking-[-0.025em] text-[var(--foreground)]">
+                    Mulai dalam 3 Langkah Simpel untuk {workspace?.name}
+                  </h2>
+                  <p className="text-[13.5px] text-[var(--muted-foreground)] mt-0.5">
+                    Ikuti urutan ini biar modal, untung bersih, dan target balik modal langsung
+                    terhitung otomatis.
+                  </p>
+                </div>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => setTourOpen(true)}>
+                <HelpCircle className="h-4 w-4" />
+                Lihat Tur Dasbor
+              </Button>
+            </div>
 
-            {/* Card 2: Average Profit / Portion */}
-            <motion.div {...cardEnter(0.06)} className="h-full">
-              <Card lift className="h-full p-5 flex flex-col justify-between">
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-[16.5px] font-medium leading-[1.45] tracking-[-0.015em] text-[var(--foreground)]">
-                    Laba / Porsi
-                  </h2>
-                  <Link
-                    to="/recipes"
-                    aria-label="Buka Resep dan BOM"
-                    className="fy-arrow-btn on-light"
-                  >
-                    <ArrowUpRight className="h-[18px] w-[18px]" strokeWidth={2} />
-                  </Link>
-                </div>
-                <p className="my-4 text-[34px] xl:text-[38px] font-semibold leading-none tracking-[-0.04em] text-[var(--foreground)] num-tabular">
-                  <AnimatedNumber
-                    value={kpis.avgMarginIDR}
-                    formatter={n => formatIDR(Math.round(n))}
-                    delay={0.14}
-                  />
-                </p>
-                <p className="flex items-center gap-2 text-[13px] text-[var(--muted-foreground)] num-tabular">
-                  <span className="inline-flex items-center rounded-[5px] px-1.5 text-[10.5px] leading-4 text-[var(--fy-amber)] bg-[var(--fy-amber-bg)] shadow-[inset_0_0_0_1px_currentColor]">
-                    +{formatIDR(kpis.avgYieldPenalty)}
-                  </span>
-                  Penalti yield loss
-                </p>
-              </Card>
-            </motion.div>
-
-            {/* Card 3: Monthly Catalog BEP */}
-            <motion.div {...cardEnter(0.12)} className="h-full">
-              <Card lift className="h-full p-5 flex flex-col justify-between">
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-[16.5px] font-medium leading-[1.45] tracking-[-0.015em] text-[var(--foreground)]">
-                    Target BEP / Bln
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={openFixedCostModal}
-                    aria-label="Ubah biaya tetap bulanan"
-                    title="Ubah Biaya Tetap"
-                    className="fy-arrow-btn on-light"
-                  >
-                    <Pencil className="h-4 w-4" strokeWidth={1.9} />
-                  </button>
-                </div>
-                <div className="my-4 flex items-baseline gap-2 num-tabular">
-                  <span className="text-[42px] xl:text-[46px] font-semibold leading-none tracking-[-0.04em] text-[var(--foreground)]">
-                    {kpis.catalogBEP !== null ? (
-                      <AnimatedNumber
-                        value={kpis.catalogBEP}
-                        formatter={n => formatInt(Math.round(n))}
-                        delay={0.2}
-                      />
-                    ) : (
-                      '∞'
-                    )}
-                  </span>
-                  {kpis.catalogBEP !== null && (
-                    <span className="text-[15px] font-medium text-[var(--muted-foreground)]">
-                      porsi
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <div className="rounded-[18px] bg-[var(--card)] p-4 shadow-[inset_0_0_0_1px_var(--border)] flex flex-col justify-between gap-3">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--fy-accent-ink)]">
+                      <Package className="h-4 w-4" />
+                      Langkah 1 · Wajib
                     </span>
-                  )}
+                  </div>
+                  <h3 className="mt-2 text-[15.5px] font-semibold text-[var(--foreground)]">
+                    Catat Bahan Belanja
+                  </h3>
+                  <p className="mt-1 text-[12.5px] text-[var(--muted-foreground)] leading-relaxed">
+                    Masukkan harga bahan mentah di pasar dan perkiraan susutnya saat dibersihkan
+                    atau dimasak.
+                  </p>
                 </div>
-                <p className="text-[13px] text-[var(--muted-foreground)] num-tabular truncate">
-                  Biaya tetap {formatIDR(kpis.fixedCost)}/bln
-                </p>
-              </Card>
-            </motion.div>
+                <Link to="/ingredients">
+                  <Button size="sm" className="w-full">
+                    Tambah Bahan Pertama
+                  </Button>
+                </Link>
+              </div>
 
-            {/* Card 4: Active Menu Count */}
-            <motion.div {...cardEnter(0.18)} className="h-full">
-              <Card lift className="h-full p-5 flex flex-col justify-between">
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-[16.5px] font-medium leading-[1.45] tracking-[-0.015em] text-[var(--foreground)]">
-                    Menu Sehat
-                  </h2>
-                  <Link
-                    to="/ingredients"
-                    aria-label="Buka Master Bahan Baku"
-                    className="fy-arrow-btn on-light"
+              <div className="rounded-[18px] bg-[var(--card)] p-4 shadow-[inset_0_0_0_1px_var(--border)] flex flex-col justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--fy-accent-ink)]">
+                    <UtensilsCrossed className="h-4 w-4" />
+                    Langkah 2 · Wajib
+                  </span>
+                  <h3 className="mt-2 text-[15.5px] font-semibold text-[var(--foreground)]">
+                    Susun Resep &amp; Harga Jual
+                  </h3>
+                  <p className="mt-1 text-[12.5px] text-[var(--muted-foreground)] leading-relaxed">
+                    Pilih takaran bahan per porsi, biaya kemasan, dan harga jual agar untung bersih
+                    langsung terlihat.
+                  </p>
+                </div>
+                <Link to="/recipes/new">
+                  <Button variant="outline" size="sm" className="w-full">
+                    Buat Resep Pertama
+                  </Button>
+                </Link>
+              </div>
+
+              <div className="rounded-[18px] bg-[var(--card)] p-4 shadow-[inset_0_0_0_1px_var(--border)] flex flex-col justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted-foreground)]">
+                    <Users className="h-4 w-4" />
+                    Langkah 3 · Opsional
+                  </span>
+                  <h3 className="mt-2 text-[15.5px] font-semibold text-[var(--foreground)]">
+                    Biaya Tetap &amp; Tim Dapur
+                  </h3>
+                  <p className="mt-1 text-[12.5px] text-[var(--muted-foreground)] leading-relaxed">
+                    Isi biaya sewa/listrik bulanan untuk hitung balik modal, atau buat akun Staf
+                    Dapur tanpa akses modal.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="outline" size="sm" onClick={openFixedCostModal}>
+                    Biaya Tetap
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => window.dispatchEvent(new CustomEvent('taka:open-staff-modal'))}
                   >
-                    <ArrowUpRight className="h-[18px] w-[18px]" strokeWidth={2} />
-                  </Link>
+                    Tim Dapur
+                  </Button>
                 </div>
-                <div className="my-4 flex items-baseline gap-1.5 num-tabular">
-                  <span className="text-[42px] xl:text-[46px] font-semibold leading-none tracking-[-0.04em] text-[var(--foreground)]">
-                    <AnimatedNumber
-                      value={kpis.sehat}
-                      formatter={n => String(Math.round(n))}
-                      duration={0.62}
-                      delay={0.26}
-                    />
-                  </span>
-                  <span className="text-[20px] font-medium text-[var(--muted-foreground)]">
-                    / {kpis.total}
-                  </span>
-                </div>
-                <p className="text-[13px] text-[var(--muted-foreground)] num-tabular">
-                  {kpis.waspada} Waspada · {kpis.kritisRugi} Kritis/Rugi
-                </p>
-              </Card>
+              </div>
+            </div>
+          </Card>
+        </motion.div>
+      )}
+
+      {/* Row 1: 4 Staggered Botanical Bento KPI Cards */}
+      <div data-tour="kpi-cards">
+        <AnimatePresence mode="wait">
+          {loading ? (
+            <motion.div
+              key="kpi-skeleton"
+              initial={prefersReduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={prefersReduced ? undefined : { opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
+            >
+              {[1, 2, 3, 4].map(i => (
+                <Skeleton key={i} className="h-[162px] w-full" />
+              ))}
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          ) : (
+            <motion.div
+              key="kpi-live"
+              className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
+            >
+              {/* Card 1: Hero 135deg Forest Gradient */}
+              <motion.div {...cardEnter(0)} className="h-full">
+                <Card variant="hero" lift className="h-full p-5 flex flex-col justify-between">
+                  <div className="relative z-10 flex items-start justify-between gap-2">
+                    <h2 className="text-[16.5px] font-medium leading-[1.45] tracking-[-0.015em] text-[#f1f8f3]">
+                      Rata-rata Untung
+                    </h2>
+                    <Link
+                      to="/simulator"
+                      aria-label="Buka Simulasi Harga"
+                      className="fy-arrow-btn on-hero"
+                    >
+                      <ArrowUpRight className="h-[18px] w-[18px]" strokeWidth={2} />
+                    </Link>
+                  </div>
+                  <p className="relative z-10 my-4 text-[42px] xl:text-[46px] font-semibold leading-none tracking-[-0.04em] text-[#f1f8f3] num-tabular">
+                    <AnimatedNumber value={kpis.avgMarginPct} formatter={formatPct} delay={0.08} />
+                  </p>
+                  <p className="relative z-10 flex items-center gap-2 text-[13px] text-[#b9e6cb] num-tabular">
+                    <span className="inline-flex items-center gap-0.5 rounded-[5px] px-1.5 text-[10.5px] leading-4 shadow-[inset_0_0_0_1px_currentColor]">
+                      30%
+                      <ChevronUp className="h-2.5 w-2.5" strokeWidth={2.5} />
+                    </span>
+                    Target margin sehat
+                  </p>
+                </Card>
+              </motion.div>
+
+              {/* Card 2: Average Profit / Portion */}
+              <motion.div {...cardEnter(0.06)} className="h-full">
+                <Card lift className="h-full p-5 flex flex-col justify-between">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="text-[16.5px] font-medium leading-[1.45] tracking-[-0.015em] text-[var(--foreground)]">
+                      Untung / Porsi
+                    </h2>
+                    <Link
+                      to="/recipes"
+                      aria-label="Buka Resep dan Takaran"
+                      className="fy-arrow-btn on-light"
+                    >
+                      <ArrowUpRight className="h-[18px] w-[18px]" strokeWidth={2} />
+                    </Link>
+                  </div>
+                  <p className="my-4 text-[34px] xl:text-[38px] font-semibold leading-none tracking-[-0.04em] text-[var(--foreground)] num-tabular">
+                    <AnimatedNumber
+                      value={kpis.avgMarginIDR}
+                      formatter={n => formatIDR(Math.round(n))}
+                      delay={0.14}
+                    />
+                  </p>
+                  <p className="flex items-center gap-2 text-[13px] text-[var(--muted-foreground)] num-tabular">
+                    <span className="inline-flex items-center rounded-[5px] px-1.5 text-[10.5px] leading-4 text-[var(--fy-amber)] bg-[var(--fy-amber-bg)] shadow-[inset_0_0_0_1px_currentColor]">
+                      +{formatIDR(kpis.avgYieldPenalty)}
+                    </span>
+                    Biaya susut masak
+                  </p>
+                </Card>
+              </motion.div>
+
+              {/* Card 3: Monthly Catalog BEP */}
+              <motion.div {...cardEnter(0.12)} className="h-full">
+                <Card lift className="h-full p-5 flex flex-col justify-between">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="text-[16.5px] font-medium leading-[1.45] tracking-[-0.015em] text-[var(--foreground)]">
+                      Target Balik Modal
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={openFixedCostModal}
+                      aria-label="Ubah biaya tetap bulanan"
+                      title="Ubah Biaya Tetap Bulanan"
+                      className="fy-arrow-btn on-light"
+                    >
+                      <Pencil className="h-4 w-4" strokeWidth={1.9} />
+                    </button>
+                  </div>
+                  <div className="my-4 flex items-baseline gap-2 num-tabular">
+                    <span className="text-[42px] xl:text-[46px] font-semibold leading-none tracking-[-0.04em] text-[var(--foreground)]">
+                      {kpis.total === 0 ? (
+                        '—'
+                      ) : kpis.catalogBEP !== null ? (
+                        <AnimatedNumber
+                          value={kpis.catalogBEP}
+                          formatter={n => formatInt(Math.round(n))}
+                          delay={0.2}
+                        />
+                      ) : (
+                        '∞'
+                      )}
+                    </span>
+                    {kpis.total > 0 && kpis.catalogBEP !== null && (
+                      <span className="text-[15px] font-medium text-[var(--muted-foreground)]">
+                        porsi/bln
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[13px] text-[var(--muted-foreground)] num-tabular truncate">
+                    Biaya tetap {formatIDR(kpis.fixedCost)}/bln (BEP)
+                  </p>
+                </Card>
+              </motion.div>
+
+              {/* Card 4: Active Menu Count */}
+              <motion.div {...cardEnter(0.18)} className="h-full">
+                <Card lift className="h-full p-5 flex flex-col justify-between">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="text-[16.5px] font-medium leading-[1.45] tracking-[-0.015em] text-[var(--foreground)]">
+                      Menu Sehat
+                    </h2>
+                    <Link
+                      to="/ingredients"
+                      aria-label="Buka Daftar Bahan Baku"
+                      className="fy-arrow-btn on-light"
+                    >
+                      <ArrowUpRight className="h-[18px] w-[18px]" strokeWidth={2} />
+                    </Link>
+                  </div>
+                  <div className="my-4 flex items-baseline gap-1.5 num-tabular">
+                    <span className="text-[42px] xl:text-[46px] font-semibold leading-none tracking-[-0.04em] text-[var(--foreground)]">
+                      <AnimatedNumber
+                        value={kpis.sehat}
+                        formatter={n => String(Math.round(n))}
+                        duration={0.62}
+                        delay={0.26}
+                      />
+                    </span>
+                    <span className="text-[20px] font-medium text-[var(--muted-foreground)]">
+                      / {kpis.total}
+                    </span>
+                  </div>
+                  <p className="text-[13px] text-[var(--muted-foreground)] num-tabular">
+                    {kpis.waspada} Waspada · {kpis.kritisRugi} Kritis/Rugi
+                  </p>
+                </Card>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Row 2: 12-Col Bento Analytics (Pill Bar Chart + Top 5 Sensitivity + Quick Swirl Launch) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div data-tour="analytics-row" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left: Interactive Pill-Bar Chart */}
         <motion.div {...cardEnter(0.22)} className="lg:col-span-5 flex flex-col">
           <Card className="flex-1 flex flex-col justify-between">
             <CardHeader className="flex flex-row items-start justify-between gap-2 pb-1">
               <div>
-                <CardTitle>Analitik Margin Menu</CardTitle>
+                <CardTitle>Perbandingan Untung Menu</CardTitle>
                 <CardDescription>
-                  Bar berarsir menandai menu di bawah ambang sehat 30%.
+                  Batang berarsir menandakan untung masih di bawah batas aman 30%.
                 </CardDescription>
               </div>
               <Link to="/recipes">
@@ -560,7 +697,7 @@ export function DashboardPage() {
       </div>
 
       {/* Row 3: 12-Col Bento Price Ledger Roster + Semi-Ring Catalog Progress Gauge */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div data-tour="ledger-row" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <motion.div
           initial={prefersReduced ? false : { opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -571,9 +708,9 @@ export function DashboardPage() {
           <Card className="flex-1 flex flex-col">
             <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
               <div>
-                <CardTitle>Pergerakan Harga Terbaru</CardTitle>
+                <CardTitle>Riwayat Harga Terbaru</CardTitle>
                 <CardDescription>
-                  Audit trail otomatis dari Buku Besar Harga (ACID).
+                  Catatan otomatis setiap kali kamu mengubah harga beli bahan.
                 </CardDescription>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -715,6 +852,7 @@ export function DashboardPage() {
 
       {/* Row 4: Full-Width Menu HPP & Margin Table */}
       <motion.div
+        data-tour="menu-table"
         initial={prefersReduced ? false : { opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.1 }}
@@ -724,9 +862,10 @@ export function DashboardPage() {
           <CardHeader>
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
-                <CardTitle>Ringkasan HPP &amp; Kesehatan Menu</CardTitle>
+                <CardTitle>Rincian Modal &amp; Untung per Menu</CardTitle>
                 <CardDescription>
-                  Dihitung dalam 1 round-trip Raw SQL CTE termasuk penalti susut masak.
+                  Semua angka otomatis terhitung dari harga bahan terbaru termasuk biaya susut
+                  masak.
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -786,19 +925,29 @@ export function DashboardPage() {
               <EmptyState
                 icon={ShieldCheck}
                 title={
-                  statusFilter === 'KRITIS' || statusFilter === 'RUGI'
-                    ? 'Tidak ada menu dalam kondisi ini'
-                    : 'Tidak ada menu yang cocok'
+                  recipes.length === 0
+                    ? 'Belum ada resep menu'
+                    : statusFilter === 'KRITIS' || statusFilter === 'RUGI'
+                      ? 'Tidak ada menu dalam kondisi ini'
+                      : 'Tidak ada menu yang cocok'
                 }
                 description={
-                  statusFilter === 'KRITIS' || statusFilter === 'RUGI'
-                    ? 'Uji ketahanan katalog menu Anda terhadap lonjakan harga ayam atau cabai di Simulator.'
-                    : 'Ubah kata kunci pencarian atau tambahkan resep baru.'
+                  recipes.length === 0
+                    ? 'Mulai dengan mencatat bahan belanja di Daftar Bahan, lalu buat resep pertamamu untuk menghitung modal & untung.'
+                    : statusFilter === 'KRITIS' || statusFilter === 'RUGI'
+                      ? 'Coba uji ketahanan menumu saat harga ayam atau cabai naik di menu Simulasi Harga.'
+                      : 'Ubah kata kunci pencarian atau tambahkan resep baru.'
                 }
                 action={
-                  <Link to="/simulator">
-                    <Button size="sm">Uji di Simulator</Button>
-                  </Link>
+                  recipes.length === 0 ? (
+                    <Link to="/ingredients">
+                      <Button size="sm">Tambah Bahan Pertama</Button>
+                    </Link>
+                  ) : (
+                    <Link to="/simulator">
+                      <Button size="sm">Uji di Simulasi Harga</Button>
+                    </Link>
+                  )
                 }
               />
             ) : (
@@ -808,13 +957,13 @@ export function DashboardPage() {
                     <tr className="border-y border-[var(--border)] text-[12px] font-medium uppercase tracking-[0.04em] text-[var(--fy-faint)]">
                       <th className="py-3 px-3">Nama Menu</th>
                       <th className="py-3 px-3 text-right">Harga Jual</th>
-                      <th className="py-3 px-3 text-right">HPP Riil (EP)</th>
-                      <th className="py-3 px-3 text-right">Penalti Yield</th>
-                      <th className="py-3 px-3 text-right">Laba / Porsi</th>
-                      <th className="py-3 px-3 text-right">Margin</th>
-                      <th className="py-3 px-3 text-right">BEP / Bln</th>
+                      <th className="py-3 px-3 text-right">Modal (HPP)</th>
+                      <th className="py-3 px-3 text-right">Susut Masak</th>
+                      <th className="py-3 px-3 text-right">Untung / Porsi</th>
+                      <th className="py-3 px-3 text-right">Untung (%)</th>
+                      <th className="py-3 px-3 text-right">Balik Modal</th>
                       <th className="py-3 px-3 text-center">Status</th>
-                      <th className="py-3 px-3 text-right">BOM</th>
+                      <th className="py-3 px-3 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border)] text-[14px]">
@@ -872,7 +1021,7 @@ export function DashboardPage() {
                             to={`/recipes/${rec.recipe_id}`}
                             className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12.5px] font-medium text-[var(--fy-accent-ink)] hover:bg-[var(--fy-100)] transition-colors whitespace-nowrap"
                           >
-                            Edit BOM
+                            Edit Resep
                             <ChevronRight className="h-3.5 w-3.5" />
                           </Link>
                         </td>
@@ -924,6 +1073,15 @@ export function DashboardPage() {
           </div>
         </div>
       </ModalOverlay>
+
+      {/* Interactive Dashboard Tour for New Workspaces & Replay */}
+      <DashboardTour
+        open={tourOpen}
+        workspaceName={workspace?.name}
+        ownerName={user?.name}
+        isEmptyWorkspace={recipes.length === 0}
+        onClose={() => setTourOpen(false)}
+      />
     </div>
   );
 }

@@ -228,11 +228,11 @@ export function IngredientsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-[30px] md:text-[36px] font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--foreground)]">
-            Master Bahan Baku
+            Daftar Bahan Baku
           </h1>
           <p className="text-[15px] text-[var(--muted-foreground)] mt-1.5">
-            Kelola harga beli pasar (AP), rendemen bersih (yield%), dan pantau biaya efektif (EP)
-            per gram/ml.
+            Catat harga beli di pasar dan perkiraan susut saat dibersihkan atau dimasak agar biaya
+            per gram akurat.
           </p>
         </div>
         <Button size="lg" onClick={openCreate}>
@@ -244,10 +244,10 @@ export function IngredientsPage() {
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <CardTitle>Daftar Bahan Baku ({items.length})</CardTitle>
+            <CardTitle>Daftar Bahan ({items.length})</CardTitle>
             <CardDescription>
-              Setiap perubahan harga memicu transaksi ACID ke tabel{' '}
-              <code className="font-mono text-[12px]">ingredient_price_logs</code>.
+              Setiap kali kamu mengubah harga bahan, catatan harga lama dan baru otomatis tersimpan
+              di menu Riwayat Harga.
             </CardDescription>
           </div>
           <div className="relative w-full sm:w-64">

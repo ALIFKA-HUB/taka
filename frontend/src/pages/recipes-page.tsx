@@ -25,7 +25,7 @@ export function RecipesPage() {
         {user?.role === 'OWNER' && (
           <div className="flex justify-end">
             <Button variant="outline" size="sm" onClick={() => setOwnerKitchenPreview(false)}>
-              Kembali ke Daftar Resep &amp; BOM
+              Kembali ke Resep &amp; Takaran
             </Button>
           </div>
         )}
@@ -84,10 +84,11 @@ function OwnerRecipesCatalog({ onPreviewKitchen }: { onPreviewKitchen: () => voi
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-[30px] md:text-[36px] font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--foreground)]">
-            Resep &amp; Kalkulator BOM
+            Resep &amp; Takaran Menu
           </h1>
           <p className="text-[15px] text-[var(--muted-foreground)] mt-1.5">
-            Kelola struktur bahan per porsi, biaya kemasan, overhead, dan target margin setiap menu.
+            Atur takaran bahan per porsi, biaya kemasan, gas/listrik, harga jual, dan target untung
+            setiap menu.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -107,9 +108,10 @@ function OwnerRecipesCatalog({ onPreviewKitchen }: { onPreviewKitchen: () => voi
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <CardTitle>Katalog Menu Aktif ({recipes.length})</CardTitle>
+            <CardTitle>Daftar Menu Aktif ({recipes.length})</CardTitle>
             <CardDescription>
-              Buka BOM Builder untuk melihat penalti yield loss tiap bahan baku.
+              Klik salah satu menu untuk melihat rincian modal, biaya susut masak, dan rekomendasi
+              harga jual.
             </CardDescription>
           </div>
           <div className="relative w-full sm:w-64">

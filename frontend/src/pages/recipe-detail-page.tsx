@@ -296,10 +296,10 @@ export function RecipeDetailPage() {
           </Link>
           <div>
             <h1 className="text-[28px] md:text-[34px] font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--foreground)]">
-              {isNew ? 'Buat Resep & BOM Baru' : 'Recipe BOM Builder'}
+              {isNew ? 'Buat Resep Baru' : 'Atur Resep & Takaran'}
             </h1>
             <p className="text-[13.5px] text-[var(--muted-foreground)] mt-1">
-              Setiap takaran bahan langsung menyorot selisih biaya akibat susut masak (yield loss).
+              Setiap takaran bahan langsung menghitung biaya asli setelah susut masak.
             </p>
           </div>
         </div>

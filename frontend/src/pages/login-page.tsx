@@ -1,13 +1,24 @@
-import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { motion } from 'motion/react';
-import { AlertCircle, ArrowLeft, ArrowRight, ChefHat, Loader2, ShieldCheck } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ChefHat,
+  Loader2,
+  ShieldCheck,
+  Store,
+  UserPlus,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { ApiError } from '@/lib/api-client';
+import { formatIDR } from '@/lib/format';
 import { TakaLogoMark, TakaMascot } from '@/components/brand/taka-mascot';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,12 +30,64 @@ const loginSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
+type AuthMode = 'login' | 'register';
+
+const BUSINESS_CATEGORIES = [
+  'Warung Makan',
+  'Kedai Kopi',
+  'Katering',
+  'Bakery / Kue',
+  'Jajanan / Lainnya',
+];
+
+const FIXED_COST_PRESETS = [
+  { label: 'Isi Nanti (Rp 0)', value: 0 },
+  { label: 'Rp 2 jt', value: 2000000 },
+  { label: 'Rp 4,5 jt', value: 4500000 },
+  { label: 'Rp 8 jt', value: 8000000 },
+];
+
+function FieldBadge({ required }: { required?: boolean }) {
+  return required ? (
+    <span className="ml-1.5 inline-flex items-center rounded-[5px] bg-[var(--fy-rose-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--fy-rose)]">
+      Wajib
+    </span>
+  ) : (
+    <span className="ml-1.5 inline-flex items-center rounded-[5px] bg-[var(--muted)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted-foreground)]">
+      Opsional
+    </span>
+  );
+}
 
 export function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, login, register: registerAccount } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const initialMode: AuthMode = searchParams.get('mode') === 'register' ? 'register' : 'login';
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [serverError, setServerError] = useState<string | null>(null);
   const [selectedDemo, setSelectedDemo] = useState<'OWNER' | 'STAFF' | null>(null);
+
+  // 2-step onboarding state for brand-new empty workspace
+  const [regStep, setRegStep] = useState<1 | 2>(1);
+  const [workspaceName, setWorkspaceName] = useState('');
+  const [businessType, setBusinessType] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [ownerEmail, setOwnerEmail] = useState('');
+  const [ownerPassword, setOwnerPassword] = useState('');
+  const [fixedCostInput, setFixedCostInput] = useState('0');
+  const [addStaffNow, setAddStaffNow] = useState(false);
+  const [staffName, setStaffName] = useState('');
+  const [staffEmail, setStaffEmail] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
+  const [regSubmitting, setRegSubmitting] = useState(false);
+
+  useEffect(() => {
+    const paramMode = searchParams.get('mode');
+    if (paramMode === 'register') setMode('register');
+    else if (paramMode === 'login') setMode('login');
+  }, [searchParams]);
 
   const {
     register,
@@ -40,7 +103,14 @@ export function LoginPage() {
     return <Navigate to={user.role === 'OWNER' ? '/dashboard' : '/recipes'} replace />;
   }
 
-  const onSubmit = async (values: LoginFormValues) => {
+  const switchMode = (next: AuthMode) => {
+    setMode(next);
+    setServerError(null);
+    setRegStep(1);
+    setSearchParams(next === 'register' ? { mode: 'register' } : {}, { replace: true });
+  };
+
+  const onLoginSubmit = async (values: LoginFormValues) => {
     setServerError(null);
     try {
       const authed = await login(values.email, values.password);
@@ -68,15 +138,106 @@ export function LoginPage() {
     setValue('password', 'TakarDemo2027!', { shouldValidate: true });
     toast.info(
       role === 'OWNER'
-        ? 'Kredensial demo OWNER terisi. Klik Masuk untuk membuka Dasbor Margin.'
-        : 'Kredensial demo STAFF terisi. Klik Masuk untuk membuka Mode Dapur.'
+        ? 'Akun demo Pemilik sudah terisi. Klik "Masuk ke Aplikasi" untuk melihat Dasbor.'
+        : 'Akun demo Staf Dapur sudah terisi. Klik "Masuk ke Aplikasi" untuk melihat Mode Dapur.'
     );
   };
+
+  const handleNextRegisterStep = (e: React.FormEvent) => {
+    e.preventDefault();
+    setServerError(null);
+    if (workspaceName.trim().length < 2) {
+      setServerError('Nama usaha wajib diisi (minimal 2 karakter).');
+      return;
+    }
+    if (ownerName.trim().length < 2) {
+      setServerError('Nama pemilik wajib diisi (minimal 2 karakter).');
+      return;
+    }
+    if (!ownerEmail.trim().includes('@') || !ownerEmail.trim().includes('.')) {
+      setServerError('Masukkan alamat email yang valid.');
+      return;
+    }
+    if (ownerPassword.length < 8) {
+      setServerError('Kata sandi minimal 8 karakter.');
+      return;
+    }
+    setRegStep(2);
+  };
+
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setServerError(null);
+
+    const parsedFixedCost = Number(fixedCostInput.replace(/[^\d]/g, '')) || 0;
+    if (parsedFixedCost < 0) {
+      setServerError('Biaya tetap bulanan tidak boleh negatif.');
+      return;
+    }
+
+    if (addStaffNow) {
+      if (staffName.trim().length < 2) {
+        setServerError('Nama staf dapur minimal 2 karakter (atau matikan opsi staf dulu).');
+        return;
+      }
+      if (!staffEmail.trim().includes('@') || !staffEmail.trim().includes('.')) {
+        setServerError('Format email staf dapur tidak valid.');
+        return;
+      }
+      if (staffEmail.trim().toLowerCase() === ownerEmail.trim().toLowerCase()) {
+        setServerError('Email staf dapur harus berbeda dari email pemilik.');
+        return;
+      }
+      if (staffPassword.length < 8) {
+        setServerError('Kata sandi staf dapur minimal 8 karakter.');
+        return;
+      }
+    }
+
+    setRegSubmitting(true);
+    try {
+      const res = await registerAccount({
+        workspace_name: workspaceName.trim(),
+        monthly_fixed_cost_idr: parsedFixedCost,
+        owner_name: ownerName.trim(),
+        email: ownerEmail.trim(),
+        password: ownerPassword,
+        ...(addStaffNow
+          ? {
+              staff_name: staffName.trim(),
+              staff_email: staffEmail.trim(),
+              staff_password: staffPassword,
+            }
+          : {}),
+      });
+      if (businessType) {
+        try {
+          window.localStorage.setItem(`takarmargin-biztype-${res.workspace.id}`, businessType);
+        } catch {
+          // ignore storage errors
+        }
+      }
+      toast.success(
+        res.staff_created
+          ? `Usaha "${res.workspace.name}" & akun staf dapur siap! Yuk kenalan dulu sama dasbor.`
+          : `Usaha "${res.workspace.name}" berhasil dibuat! Yuk kenalan dulu sama dasbor.`
+      );
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      setServerError(
+        err instanceof ApiError ? err.message : 'Gagal membuat akun usaha baru. Silakan coba lagi.'
+      );
+    } finally {
+      setRegSubmitting(false);
+    }
+  };
+
+  const hasOptionalStep2Input = Number(fixedCostInput.replace(/[^\d]/g, '')) > 0 || addStaffNow;
 
   return (
     <div className="min-h-[100dvh] bg-[var(--background)] p-3 md:p-[14px] grid grid-cols-1 lg:grid-cols-12 gap-[14px]">
       {/* Left Concentric-Ring Dark Forest Panel */}
-      <div className="lg:col-span-6 fy-swirl !rounded-[26px] p-8 md:p-12 xl:p-14 flex flex-col justify-between">
+      <div className="lg:col-span-5 xl:col-span-6 fy-swirl !rounded-[26px] p-8 md:p-11 xl:p-14 flex flex-col justify-between">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <TakaLogoMark size={36} onDark />
@@ -86,7 +247,7 @@ export function LoginPage() {
           </div>
           <span className="inline-flex items-center gap-2 rounded-full bg-[#eef6f1]/10 pl-1.5 pr-3 py-1 text-[12px] font-medium text-[#b9e6cb]">
             <TakaMascot mood="happy" size={28} onDark label="Maskot Taka" />
-            Taka Copilot AI
+            Asisten Taka AI
           </span>
         </div>
 
@@ -94,60 +255,65 @@ export function LoginPage() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="my-12 max-w-xl"
+          className="my-10 max-w-xl"
         >
           <span className="inline-block rounded-[6px] px-2.5 py-1 text-[11.5px] font-medium text-[#b9e6cb] shadow-[inset_0_0_0_1px_rgb(185_230_203/0.4)] mb-4">
-            Intelijen HPP Kuliner · UMKM &amp; TEFA SMK
+            Kalkulator Modal &amp; Untung Kuliner · UMKM &amp; TEFA SMK
           </span>
-          <h1 className="text-[32px] md:text-[38px] xl:text-[42px] font-semibold tracking-[-0.035em] leading-[1.1] text-[#eef6f1]">
-            Ketahui HPP riil sebelum margin tergerus.
+          <h1 className="text-[30px] md:text-[36px] xl:text-[42px] font-semibold tracking-[-0.035em] leading-[1.1] text-[#eef6f1]">
+            {mode === 'register'
+              ? 'Mulai catat modal usahamu dari nol dengan rapi.'
+              : 'Ketahui modal asli sebelum untungmu tergerus.'}
           </h1>
-          <p className="text-[#b9d4c3] text-[15px] mt-4 leading-[1.55] max-w-[46ch]">
-            Hitung susut masak secara presisi, simulasikan lonjakan harga pasar dalam satu klik, dan
-            konsultasikan strategi margin langsung bersama Taka Copilot.
+          <p className="text-[#b9d4c3] text-[15px] mt-4 leading-[1.6] max-w-[46ch]">
+            {mode === 'register'
+              ? 'Daftarkan kedai atau usaha kulinermu dalam 1 menit. Setelah masuk, Taka langsung memandumu langkah demi langkah mengenal dasbor.'
+              : 'Hitung susut bahan saat dimasak, simulasikan kalau harga pasar naik, dan pisahkan akses dapur tanpa membocorkan modal.'}
           </p>
 
-          <div className="mt-10 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-[#eef6f1]/15 pt-7">
+          <div className="mt-9 grid grid-cols-2 gap-x-7 gap-y-5 border-t border-[#eef6f1]/15 pt-7">
             <div>
-              <p className="text-[17px] font-semibold tracking-[-0.02em] text-[#eef6f1]">AP → EP</p>
+              <p className="text-[16px] font-semibold tracking-[-0.02em] text-[#eef6f1]">
+                Hitung Susut Masak
+              </p>
               <p className="text-[13px] text-[#b9d4c3] mt-1 leading-relaxed">
-                Normalisasi rendemen &amp; susut masak dengan aritmetika desimal eksak.
+                Otomatis menghitung berat mentah menjadi berat siap saji (AP → EP).
               </p>
             </div>
             <div>
-              <p className="text-[17px] font-semibold tracking-[-0.02em] text-[#eef6f1]">
-                Taka Copilot
+              <p className="text-[16px] font-semibold tracking-[-0.02em] text-[#eef6f1]">
+                Simulasi Harga Naik
               </p>
               <p className="text-[13px] text-[#b9d4c3] mt-1 leading-relaxed">
-                Asisten AI hybrid berbasis data DB untuk simulasi shock, yield, &amp; strategi BEP.
+                Cek dampak kenaikan ayam atau cabai beserta saran harga jual baru.
               </p>
             </div>
             <div>
-              <p className="text-[17px] font-semibold tracking-[-0.02em] text-[#eef6f1]">
-                ACID Ledger
+              <p className="text-[16px] font-semibold tracking-[-0.02em] text-[#eef6f1]">
+                Asisten Taka AI
               </p>
               <p className="text-[13px] text-[#b9d4c3] mt-1 leading-relaxed">
-                Riwayat harga tercatat otomatis lewat penguncian baris FOR UPDATE.
+                Tanya strategi harga, estimasi susut bahan, atau target balik modal.
               </p>
             </div>
             <div>
-              <p className="text-[17px] font-semibold tracking-[-0.02em] text-[#eef6f1]">
-                RBAC Dapur
+              <p className="text-[16px] font-semibold tracking-[-0.02em] text-[#eef6f1]">
+                Mode Dapur Aman
               </p>
               <p className="text-[13px] text-[#b9d4c3] mt-1 leading-relaxed">
-                Mode staf dapur &amp; Copilot terisolasi penuh tanpa bocoran HPP atau margin.
+                Staf dapur hanya melihat takaran masak &amp; SOP tanpa info modal/untung.
               </p>
             </div>
           </div>
         </motion.div>
 
         <div className="text-[12.5px] text-[#b9d4c3]/80">
-          Golang (Gin + Raw SQL PostgreSQL) · Dual-AI Copilot (Gemini + Groq) · HttpOnly Cookie
+          Golang + PostgreSQL Neon · Dual-AI Copilot (Gemini + Groq) · Data Usaha Terisolasi
         </div>
       </div>
 
-      {/* Right Calm Bento Well + Borderless Auth Card */}
-      <div className="lg:col-span-6 rounded-[26px] bg-[var(--muted)] p-6 md:p-10 flex flex-col justify-between">
+      {/* Right Calm Bento Well + Borderless Auth / Onboarding Card */}
+      <div className="lg:col-span-7 xl:col-span-6 rounded-[26px] bg-[var(--muted)] p-5 md:p-9 flex flex-col justify-between">
         <div className="flex items-center justify-between gap-3">
           <Link
             to="/"
@@ -166,141 +332,481 @@ export function LoginPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-[430px] mx-auto my-8"
+          className="w-full max-w-[468px] mx-auto my-6"
         >
-          <div className="fy-card p-7 sm:p-8">
-            <div className="mb-6 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-[24px] font-semibold tracking-[-0.03em] text-[var(--foreground)]">
-                  Masuk ke Taka
-                </h2>
-                <p className="text-[14px] text-[var(--muted-foreground)] mt-1">
-                  Gunakan akun Pemilik (OWNER) atau Kepala Dapur (STAFF).
-                </p>
-              </div>
-              <TakaMascot mood="happy" size={54} label="Taka menyambut" />
+          <div className="fy-card p-6 sm:p-8">
+            {/* Mode Switcher: Masuk | Buat Usaha Baru */}
+            <div
+              role="tablist"
+              aria-label="Pilih mode masuk atau daftar usaha baru"
+              className="mb-6 grid grid-cols-2 rounded-full bg-[var(--muted)] p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'login'}
+                onClick={() => switchMode('login')}
+                className={`h-10 rounded-full text-[13.5px] font-semibold transition-all cursor-pointer fy-focus-inset ${
+                  mode === 'login'
+                    ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm'
+                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                }`}
+              >
+                Masuk
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                onClick={() => switchMode('register')}
+                className={`h-10 rounded-full text-[13.5px] font-semibold transition-all cursor-pointer fy-focus-inset inline-flex items-center justify-center gap-1.5 ${
+                  mode === 'register'
+                    ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm'
+                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                }`}
+              >
+                <Store className="h-3.5 w-3.5 text-[#1d7347] dark:text-[#7bd93a]" />
+                Buat Usaha Baru
+              </button>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-              {serverError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-[14px] bg-[var(--fy-rose-bg)] px-3.5 py-3 text-[13px] font-medium text-[var(--fy-rose)] shadow-[inset_0_0_0_1px_currentColor]"
+            <AnimatePresence mode="wait">
+              {mode === 'login' ? (
+                <motion.div
+                  key="login-panel"
+                  initial={{ opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 8 }}
+                  transition={{ duration: 0.2 }}
                 >
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>{serverError}</span>
-                </div>
+                  <div className="mb-5 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-[23px] font-semibold tracking-[-0.03em] text-[var(--foreground)]">
+                        Masuk ke Taka
+                      </h2>
+                      <p className="text-[13.5px] text-[var(--muted-foreground)] mt-1">
+                        Pakai akun Pemilik atau Staf Dapur, atau coba akun demo di bawah.
+                      </p>
+                    </div>
+                    <TakaMascot mood="happy" size={52} label="Taka menyambut" />
+                  </div>
+
+                  <form onSubmit={handleSubmit(onLoginSubmit)} className="space-y-4" noValidate>
+                    {serverError && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-[14px] bg-[var(--fy-rose-bg)] px-3.5 py-3 text-[13px] font-medium text-[var(--fy-rose)] shadow-[inset_0_0_0_1px_currentColor]"
+                      >
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                        <span>{serverError}</span>
+                      </div>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor="email"
+                        className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+                      >
+                        Alamat Email
+                      </label>
+                      <Input
+                        id="email"
+                        type="email"
+                        autoComplete="username"
+                        placeholder="owner@takarmargin.id"
+                        className="h-12"
+                        {...register('email')}
+                      />
+                      {errors.email && (
+                        <p className="mt-1.5 flex items-center gap-1 text-[12.5px] font-medium text-[var(--fy-rose)]">
+                          <AlertCircle className="h-3.5 w-3.5" />
+                          {errors.email.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="password"
+                        className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+                      >
+                        Kata Sandi
+                      </label>
+                      <Input
+                        id="password"
+                        type="password"
+                        autoComplete="current-password"
+                        placeholder="Masukkan kata sandi"
+                        className="h-12"
+                        {...register('password')}
+                      />
+                      {errors.password && (
+                        <p className="mt-1.5 flex items-center gap-1 text-[12.5px] font-medium text-[var(--fy-rose)]">
+                          <AlertCircle className="h-3.5 w-3.5" />
+                          {errors.password.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <Button type="submit" className="w-full mt-2" size="lg" disabled={isSubmitting}>
+                      {isSubmitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Memverifikasi Sesi...
+                        </>
+                      ) : (
+                        <>
+                          Masuk ke Aplikasi
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </Button>
+                  </form>
+
+                  {/* Quick Demo Credentials + Start from Scratch CTA */}
+                  <div className="mt-6 pt-5 border-t border-[var(--border)]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[var(--fy-faint)] mb-2.5">
+                      Coba Instan Pakai Data Contoh
+                    </p>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => fillDemo('OWNER')}
+                        className={`rounded-[14px] p-3 text-left transition-[background-color,box-shadow,transform] duration-200 cursor-pointer active:scale-[0.97] fy-focus-ring ${
+                          selectedDemo === 'OWNER'
+                            ? 'bg-[var(--fy-100)] shadow-[inset_0_0_0_1.5px_var(--fy-outline-stroke)]'
+                            : 'bg-[var(--muted)] hover:bg-[var(--fy-100)]/70'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--foreground)]">
+                          <ShieldCheck className="h-4 w-4 text-[var(--fy-accent-ink)]" />
+                          Demo Pemilik
+                        </span>
+                        <span className="block text-[11.5px] text-[var(--muted-foreground)] mt-0.5">
+                          Akses penuh &amp; simulasi
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => fillDemo('STAFF')}
+                        className={`rounded-[14px] p-3 text-left transition-[background-color,box-shadow,transform] duration-200 cursor-pointer active:scale-[0.97] fy-focus-ring ${
+                          selectedDemo === 'STAFF'
+                            ? 'bg-[var(--fy-100)] shadow-[inset_0_0_0_1.5px_var(--fy-outline-stroke)]'
+                            : 'bg-[var(--muted)] hover:bg-[var(--fy-100)]/70'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--foreground)]">
+                          <ChefHat className="h-4 w-4 text-[var(--fy-accent-ink)]" />
+                          Demo Staf Dapur
+                        </span>
+                        <span className="block text-[11.5px] text-[var(--muted-foreground)] mt-0.5">
+                          Takaran saja · tanpa modal
+                        </span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => switchMode('register')}
+                      className="mt-3 w-full rounded-[14px] border border-dashed border-[var(--border)] px-3.5 py-2.5 text-center text-[12.5px] font-medium text-[var(--muted-foreground)] hover:border-[#1d7347] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                    >
+                      Mau mulai dari nol (ruang kerja kosong)?{' '}
+                      <span className="font-semibold text-[#1d7347] dark:text-[#7bd93a]">
+                        Buat Usaha Baru →
+                      </span>
+                    </button>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="register-panel"
+                  initial={{ opacity: 0, x: 8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -8 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  {/* Step Header */}
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-[var(--fy-100)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--fy-accent-ink)]">
+                          Langkah {regStep} dari 2
+                        </span>
+                        <span className="text-[11.5px] text-[var(--fy-faint)]">
+                          {regStep === 1 ? 'Data Utama' : 'Boleh Lewati'}
+                        </span>
+                      </div>
+                      <h2 className="mt-1.5 text-[22px] font-semibold tracking-[-0.03em] text-[var(--foreground)]">
+                        {regStep === 1 ? 'Buat Ruang Usaha Baru' : 'Atur Awal (Opsional)'}
+                      </h2>
+                    </div>
+                    <TakaMascot mood="happy" size={48} label="Taka membantu pendaftaran" />
+                  </div>
+
+                  {serverError && (
+                    <div
+                      role="alert"
+                      className="mb-4 flex items-start gap-2 rounded-[14px] bg-[var(--fy-rose-bg)] px-3.5 py-2.5 text-[12.5px] font-medium text-[var(--fy-rose)] shadow-[inset_0_0_0_1px_currentColor]"
+                    >
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>{serverError}</span>
+                    </div>
+                  )}
+
+                  {regStep === 1 ? (
+                    <form onSubmit={handleNextRegisterStep} className="space-y-3.5" noValidate>
+                      <div>
+                        <label
+                          htmlFor="reg-ws"
+                          className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1"
+                        >
+                          Nama Usaha / Kedai
+                          <FieldBadge required />
+                        </label>
+                        <Input
+                          id="reg-ws"
+                          value={workspaceName}
+                          onChange={e => setWorkspaceName(e.target.value)}
+                          placeholder="Contoh: Warung Ayam Bakar Bu Sari"
+                          className="h-11"
+                        />
+                      </div>
+
+                      <div>
+                        <span className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1.5">
+                          Jenis Usaha Kuliner
+                          <FieldBadge />
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {BUSINESS_CATEGORIES.map(cat => {
+                            const active = businessType === cat;
+                            return (
+                              <button
+                                key={cat}
+                                type="button"
+                                onClick={() => setBusinessType(active ? '' : cat)}
+                                className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[#1d7347] text-white dark:bg-[#7bd93a] dark:text-[#04291a]'
+                                    : 'bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                                }`}
+                              >
+                                {cat}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label
+                            htmlFor="reg-owner"
+                            className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1"
+                          >
+                            Nama Pemilik
+                            <FieldBadge required />
+                          </label>
+                          <Input
+                            id="reg-owner"
+                            value={ownerName}
+                            onChange={e => setOwnerName(e.target.value)}
+                            placeholder="Contoh: Sari Wijaya"
+                            className="h-11"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="reg-email"
+                            className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1"
+                          >
+                            Alamat Email
+                            <FieldBadge required />
+                          </label>
+                          <Input
+                            id="reg-email"
+                            type="email"
+                            autoComplete="email"
+                            value={ownerEmail}
+                            onChange={e => setOwnerEmail(e.target.value)}
+                            placeholder="sari@warungku.id"
+                            className="h-11"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="reg-pass"
+                          className="flex items-center text-[13px] font-medium text-[var(--foreground)] mb-1"
+                        >
+                          Kata Sandi
+                          <FieldBadge required />
+                        </label>
+                        <Input
+                          id="reg-pass"
+                          type="password"
+                          autoComplete="new-password"
+                          value={ownerPassword}
+                          onChange={e => setOwnerPassword(e.target.value)}
+                          placeholder="Minimal 8 karakter"
+                          className="h-11"
+                        />
+                      </div>
+
+                      <Button type="submit" className="w-full mt-2" size="lg">
+                        Lanjut ke Langkah 2
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleRegisterSubmit} className="space-y-4" noValidate>
+                      {/* Optional Monthly Fixed Cost */}
+                      <div className="rounded-[16px] bg-[var(--muted)]/80 p-3.5 space-y-2.5">
+                        <label
+                          htmlFor="reg-fixed"
+                          className="flex items-center text-[13px] font-semibold text-[var(--foreground)]"
+                        >
+                          Biaya Tetap per Bulan (Rp)
+                          <FieldBadge />
+                        </label>
+                        <p className="text-[12px] leading-relaxed text-[var(--muted-foreground)]">
+                          Misalnya sewa tempat, listrik, &amp; gaji tetap bulanan. Dipakai untuk
+                          menghitung <strong>Target Balik Modal (BEP)</strong>. Boleh dibiarkan Rp 0
+                          dan diisi nanti.
+                        </p>
+                        <Input
+                          id="reg-fixed"
+                          type="number"
+                          min={0}
+                          step={50000}
+                          value={fixedCostInput}
+                          onChange={e => setFixedCostInput(e.target.value)}
+                          placeholder="0"
+                          className="h-11 num-tabular"
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                          {FIXED_COST_PRESETS.map(p => (
+                            <button
+                              key={p.value}
+                              type="button"
+                              onClick={() => setFixedCostInput(String(p.value))}
+                              className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                                Number(fixedCostInput) === p.value
+                                  ? 'bg-[#1d7347] text-white dark:bg-[#7bd93a] dark:text-[#04291a]'
+                                  : 'bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                              }`}
+                            >
+                              {p.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Optional Kitchen Staff Account */}
+                      <div className="rounded-[16px] bg-[var(--muted)]/80 p-3.5 space-y-3">
+                        <label className="flex items-start justify-between gap-3 cursor-pointer">
+                          <div>
+                            <span className="flex items-center text-[13px] font-semibold text-[var(--foreground)]">
+                              <UserPlus className="h-3.5 w-3.5 mr-1.5 text-[var(--fy-accent-ink)]" />
+                              Sekalian Buat Akun Staf Dapur?
+                              <FieldBadge />
+                            </span>
+                            <span className="block text-[12px] text-[var(--muted-foreground)] mt-0.5">
+                              Staf dapur hanya bisa melihat takaran resep &amp; SOP tanpa info modal
+                              atau keuntungan. Bisa juga ditambah nanti di menu{' '}
+                              <strong>Tim Dapur</strong>.
+                            </span>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={addStaffNow}
+                            onChange={e => setAddStaffNow(e.target.checked)}
+                            className="mt-1 h-4 w-4 accent-[#1d7347] cursor-pointer shrink-0"
+                          />
+                        </label>
+
+                        {addStaffNow && (
+                          <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+                            <Input
+                              value={staffName}
+                              onChange={e => setStaffName(e.target.value)}
+                              placeholder="Nama Staf (mis. Dina - Kepala Dapur)"
+                              className="h-10"
+                            />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <Input
+                                type="email"
+                                value={staffEmail}
+                                onChange={e => setStaffEmail(e.target.value)}
+                                placeholder="Email login staf"
+                                className="h-10"
+                              />
+                              <Input
+                                type="password"
+                                value={staffPassword}
+                                onChange={e => setStaffPassword(e.target.value)}
+                                placeholder="Kata sandi min. 8 huruf"
+                                className="h-10"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="rounded-[12px] bg-[var(--fy-100)]/65 px-3.5 py-2.5 text-[12px] text-[var(--fy-accent-ink)] flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span>
+                          Usaha <strong>{workspaceName}</strong> akan dibuat kosong bersih (
+                          {formatIDR(Number(fixedCostInput) || 0)}/bln) + panduan tur dasbor
+                          otomatis.
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 pt-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="lg"
+                          onClick={() => {
+                            setServerError(null);
+                            setRegStep(1);
+                          }}
+                          disabled={regSubmitting}
+                        >
+                          <ArrowLeft className="h-4 w-4" />
+                          Kembali
+                        </Button>
+                        <Button type="submit" size="lg" className="flex-1" disabled={regSubmitting}>
+                          {regSubmitting ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Menyiapkan Usaha...
+                            </>
+                          ) : hasOptionalStep2Input ? (
+                            <>
+                              Buat Usaha &amp; Masuk
+                              <ArrowRight className="h-4 w-4" />
+                            </>
+                          ) : (
+                            <>
+                              Lewati &amp; Masuk Dasbor
+                              <ArrowRight className="h-4 w-4" />
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+                </motion.div>
               )}
-
-              <div>
-                <label
-                  htmlFor="email"
-                  className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
-                >
-                  Alamat Email
-                </label>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="username"
-                  placeholder="owner@takarmargin.id"
-                  className="h-12"
-                  {...register('email')}
-                />
-                {errors.email && (
-                  <p className="mt-1.5 flex items-center gap-1 text-[12.5px] font-medium text-[var(--fy-rose)]">
-                    <AlertCircle className="h-3.5 w-3.5" />
-                    {errors.email.message}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="password"
-                  className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
-                >
-                  Kata Sandi
-                </label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="Masukkan kata sandi"
-                  className="h-12"
-                  {...register('password')}
-                />
-                {errors.password && (
-                  <p className="mt-1.5 flex items-center gap-1 text-[12.5px] font-medium text-[var(--fy-rose)]">
-                    <AlertCircle className="h-3.5 w-3.5" />
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
-
-              <Button type="submit" className="w-full mt-2" size="lg" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Memverifikasi Sesi...
-                  </>
-                ) : (
-                  <>
-                    Masuk ke Aplikasi
-                    <ArrowRight className="h-4 w-4" />
-                  </>
-                )}
-              </Button>
-            </form>
-
-            {/* Quick Demo Credentials for Judges */}
-            <div className="mt-7 pt-6 border-t border-[var(--border)]">
-              <p className="text-[12px] font-medium uppercase tracking-[0.06em] text-[var(--fy-faint)] mb-3">
-                Akses Demo Cepat
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => fillDemo('OWNER')}
-                  className={`rounded-[14px] p-3.5 text-left transition-[background-color,box-shadow,transform] duration-200 cursor-pointer active:scale-[0.97] fy-focus-ring ${
-                    selectedDemo === 'OWNER'
-                      ? 'bg-[var(--fy-100)] shadow-[inset_0_0_0_1.5px_var(--fy-outline-stroke)]'
-                      : 'bg-[var(--muted)] hover:bg-[var(--fy-100)]/70'
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--foreground)]">
-                    <ShieldCheck className="h-4 w-4 text-[var(--fy-accent-ink)]" />
-                    Demo Owner
-                  </span>
-                  <span className="block text-[12px] text-[var(--muted-foreground)] mt-0.5">
-                    Dasbor, Simulator, BOM
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => fillDemo('STAFF')}
-                  className={`rounded-[14px] p-3.5 text-left transition-[background-color,box-shadow,transform] duration-200 cursor-pointer active:scale-[0.97] fy-focus-ring ${
-                    selectedDemo === 'STAFF'
-                      ? 'bg-[var(--fy-100)] shadow-[inset_0_0_0_1.5px_var(--fy-outline-stroke)]'
-                      : 'bg-[var(--muted)] hover:bg-[var(--fy-100)]/70'
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--foreground)]">
-                    <ChefHat className="h-4 w-4 text-[var(--fy-accent-ink)]" />
-                    Demo Staff
-                  </span>
-                  <span className="block text-[12px] text-[var(--muted-foreground)] mt-0.5">
-                    Batch Scaling · 0% HPP
-                  </span>
-                </button>
-              </div>
-            </div>
+            </AnimatePresence>
           </div>
         </motion.div>
 
         <p className="text-center text-[12px] text-[var(--fy-faint)]">
-          TEFA Kuliner &amp; Kedai Nusantara · Siap Uji Lokal &amp; Neon Serverless
+          Taka · Ruang kerja demo &amp; usaha baru terisolasi penuh di PostgreSQL Neon
         </p>
       </div>
     </div>

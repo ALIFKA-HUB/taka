@@ -13,6 +13,7 @@ import {
   Package,
   Search,
   Sparkles,
+  Users,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import { toast } from 'sonner';
 import { TakaLogoMark, TakaMascot } from '@/components/brand/taka-mascot';
 import { TakaMascot3D } from '@/components/brand/taka-mascot-3d';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle-button';
+import { StaffManagementModal } from '@/features/auth/components/staff-management-modal';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { TakaCopilotModal } from '@/features/copilot/components/taka-copilot-panel';
 import { cn } from '@/lib/utils';
@@ -35,48 +37,48 @@ interface NavItem {
 const OWNER_PRIMARY_LINKS: NavItem[] = [
   {
     to: '/dashboard',
-    label: 'Dasbor Margin',
+    label: 'Dasbor Utama',
     shortLabel: 'Dasbor',
     icon: LayoutDashboard,
-    keywords: 'dasbor dashboard kpi margin bep sensitivitas',
+    keywords: 'dasbor dashboard ringkasan untung margin bep balik modal',
   },
   {
     to: '/simulator',
-    label: 'Simulator Shock',
+    label: 'Simulasi Harga',
     shortLabel: 'Simulasi',
     icon: Activity,
-    keywords: 'simulator shock harga ayam cabai preset rekomendasi',
+    keywords: 'simulasi simulator shock harga ayam cabai naik rekomendasi',
   },
   {
     to: '/recipes',
-    label: 'Resep & BOM',
+    label: 'Resep & Takaran',
     shortLabel: 'Resep',
     icon: UtensilsCrossed,
-    keywords: 'resep menu bom hpp yield loss tambah',
+    keywords: 'resep menu takaran bom modal hpp susut tambah',
   },
   {
     to: '/ingredients',
-    label: 'Master Bahan',
+    label: 'Daftar Bahan',
     shortLabel: 'Bahan',
     icon: Package,
-    keywords: 'bahan baku master rendemen yield ap ep',
+    keywords: 'bahan baku daftar belanja susut rendemen yield harga pasar',
   },
 ];
 
 const OWNER_SECONDARY_LINKS: NavItem[] = [
   {
     to: '/ledger',
-    label: 'Price Ledger',
-    shortLabel: 'Ledger',
+    label: 'Riwayat Harga',
+    shortLabel: 'Riwayat',
     icon: History,
-    keywords: 'price ledger buku besar riwayat audit harga',
+    keywords: 'riwayat price ledger buku besar catatan perubahan harga',
   },
   {
     to: '/guide',
-    label: 'Panduan & Rumus',
+    label: 'Panduan & Istilah',
     shortLabel: 'Panduan',
     icon: BookOpen,
-    keywords: 'panduan rumus arsitektur keamanan dokumentasi',
+    keywords: 'panduan istilah rumus arsitektur keamanan dokumentasi',
   },
 ];
 
@@ -128,6 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [statusOpen, setStatusOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotInitialQuery, setCopilotInitialQuery] = useState('');
+  const [staffModalOpen, setStaffModalOpen] = useState(false);
 
   const searchWrapRef = useRef<HTMLDivElement | null>(null);
   const statusWrapRef = useRef<HTMLDivElement | null>(null);
@@ -190,11 +193,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         openCopilotWith('');
       }
     };
+    const onOpenStaff = () => setStaffModalOpen(true);
     document.addEventListener('mousedown', onDocClick);
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('taka:open-staff-modal', onOpenStaff);
     return () => {
       document.removeEventListener('mousedown', onDocClick);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('taka:open-staff-modal', onOpenStaff);
     };
   }, []);
 
@@ -288,6 +294,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                 Lainnya
               </p>
               {renderLinks(OWNER_SECONDARY_LINKS)}
+              <div className="mt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    setStaffModalOpen(true);
+                  }}
+                  className="w-full relative flex items-center gap-3.5 px-7 py-2.5 text-[15.5px] leading-6 font-normal text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors duration-200 fy-focus-inset rounded-[10px] cursor-pointer text-left"
+                >
+                  <Users
+                    className="h-[20px] w-[20px] shrink-0 text-[var(--muted-foreground)]"
+                    strokeWidth={1.7}
+                  />
+                  <span className="truncate">Tim Dapur</span>
+                </button>
+              </div>
             </div>
           </>
         ) : (
@@ -598,6 +620,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           setCopilotInitialQuery('');
         }}
       />
+
+      {/* OWNER Staff Management Modal */}
+      {isOwner && (
+        <StaffManagementModal open={staffModalOpen} onClose={() => setStaffModalOpen(false)} />
+      )}
     </div>
   );
 }

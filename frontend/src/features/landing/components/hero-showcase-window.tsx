@@ -123,15 +123,15 @@ const TOP_SENSITIVITY = [
 ];
 
 const SIDEBAR_MAIN = [
-  { label: 'Dasbor Margin', icon: LayoutDashboard, active: true },
-  { label: 'Simulator Shock', icon: Activity, active: false },
-  { label: 'Resep & BOM', icon: UtensilsCrossed, active: false },
-  { label: 'Master Bahan', icon: Package, active: false },
+  { label: 'Dasbor Utama', icon: LayoutDashboard, active: true },
+  { label: 'Simulasi Harga', icon: Activity, active: false },
+  { label: 'Resep & Takaran', icon: UtensilsCrossed, active: false },
+  { label: 'Daftar Bahan', icon: Package, active: false },
 ];
 
 const SIDEBAR_GENERAL = [
-  { label: 'Price Ledger', icon: History },
-  { label: 'Panduan & Rumus', icon: BookOpen },
+  { label: 'Riwayat Harga', icon: History },
+  { label: 'Panduan & Istilah', icon: BookOpen },
 ];
 
 /**
@@ -265,7 +265,7 @@ export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowc
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-[19px] sm:text-[22px] font-semibold tracking-[-0.03em] text-[var(--foreground)]">
-                    Dasbor Margin
+                    Dasbor Utama
                   </h2>
                   <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-2.5 py-1 font-mono text-[10.5px] font-medium text-[var(--muted-foreground)] shadow-[inset_0_0_0_1px_var(--border)]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#1d7347] dark:bg-[#19c46e]" />
@@ -301,7 +301,7 @@ export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowc
               <div className="rounded-[18px] bg-[linear-gradient(135deg,#1d7347,#0d3521)] p-3.5 sm:p-4 text-[#f1f8f3] flex flex-col justify-between gap-2.5 shadow-[0_16px_30px_-20px_rgba(13,53,33,0.75)]">
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-[12.5px] sm:text-[13.5px] font-medium text-[#f1f8f3]/95">
-                    Rata-rata Margin
+                    Rata-rata Untung
                   </span>
                   <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/16 text-[#f1f8f3]">
                     <ArrowUpRight size={14} />
@@ -323,7 +323,7 @@ export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowc
               <div className="rounded-[18px] bg-[var(--card)] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-[12.5px] sm:text-[13.5px] font-medium text-[var(--foreground)]">
-                    Laba / Porsi
+                    Untung / Porsi
                   </span>
                   <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)]">
                     <ArrowUpRight size={14} />
@@ -344,7 +344,7 @@ export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowc
               <div className="rounded-[18px] bg-[var(--card)] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-[12.5px] sm:text-[13.5px] font-medium text-[var(--foreground)]">
-                    Target BEP / Bln
+                    Target Balik Modal
                   </span>
                   <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)]">
                     <Pencil size={13} />

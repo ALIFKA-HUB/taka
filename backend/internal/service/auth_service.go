@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"net/mail"
 	"strings"
 	"time"
 
@@ -24,6 +25,34 @@ const (
 // ErrInvalidCredentials is returned identically for unknown emails, wrong passwords,
 // and inactive accounts to prevent user enumeration.
 var ErrInvalidCredentials = errors.New("email atau password salah")
+
+// ErrEmailAlreadyRegistered is returned on 409 Conflict when registering an existing email.
+var ErrEmailAlreadyRegistered = errors.New("email sudah terdaftar, gunakan email lain atau masuk ke akun Anda")
+
+// ErrValidation signals user-correctable input errors translated to HTTP 400.
+var ErrValidation = errors.New("input tidak valid")
+
+func isValidEmailFormat(raw string) bool {
+	if raw == "" || len(raw) > 160 {
+		return false
+	}
+	addr, err := mail.ParseAddress(raw)
+	if err != nil || addr.Address != raw {
+		return false
+	}
+	parts := strings.Split(raw, "@")
+	return len(parts) == 2 && parts[0] != "" && strings.Contains(parts[1], ".") && !strings.HasPrefix(parts[1], ".") && !strings.HasSuffix(parts[1], ".")
+}
+
+func validatePasswordStrength(password string) error {
+	if len(password) < 8 {
+		return errors.New("kata sandi minimal 8 karakter")
+	}
+	if len([]byte(password)) > 72 {
+		return errors.New("kata sandi maksimal 72 karakter")
+	}
+	return nil
+}
 
 // AuthService coordinates password verification, 256-bit CSPRNG session lifecycle,
 // and workspace settings management.
@@ -115,6 +144,164 @@ func (s *AuthService) Login(
 
 	resp := buildAuthMeResponse(user.ID, user.Name, user.Email, user.Role, ws.ID, ws.Name, ws.MonthlyFixedCostIDR)
 	return resp, rawToken, expiresAt, nil
+}
+
+// Register creates a brand-new isolated empty workspace with an OWNER account
+// (and optionally an initial kitchen STAFF account) and starts an authenticated session.
+func (s *AuthService) Register(
+	ctx context.Context,
+	req dto.RegisterRequest,
+	oldCookieToken string,
+) (*dto.RegisterResponse, string, time.Time, error) {
+	wsName := strings.TrimSpace(req.WorkspaceName)
+	if len([]rune(wsName)) < 2 || len([]rune(wsName)) > 120 {
+		return nil, "", time.Time{}, errors.New("nama usaha wajib diisi (2 hingga 120 karakter)")
+	}
+	if req.MonthlyFixedCostIDR < 0 || req.MonthlyFixedCostIDR > 1_000_000_000_000 {
+		return nil, "", time.Time{}, errors.New("biaya tetap bulanan harus di antara Rp0 hingga Rp1 triliun")
+	}
+
+	ownerName := strings.TrimSpace(req.OwnerName)
+	if len([]rune(ownerName)) < 2 || len([]rune(ownerName)) > 100 {
+		return nil, "", time.Time{}, errors.New("nama pemilik wajib diisi (2 hingga 100 karakter)")
+	}
+	ownerEmail := NormalizeEmail(req.Email)
+	if !isValidEmailFormat(ownerEmail) {
+		return nil, "", time.Time{}, errors.New("format email pemilik tidak valid")
+	}
+	if err := validatePasswordStrength(req.Password); err != nil {
+		return nil, "", time.Time{}, err
+	}
+
+	staffName := strings.TrimSpace(req.StaffName)
+	staffEmail := NormalizeEmail(req.StaffEmail)
+	staffPassword := req.StaffPassword
+	hasAnyStaffInput := staffName != "" || staffEmail != "" || staffPassword != ""
+	var staffHash string
+	if hasAnyStaffInput {
+		if len([]rune(staffName)) < 2 || len([]rune(staffName)) > 100 {
+			return nil, "", time.Time{}, errors.New("nama staf dapur wajib diisi (2 hingga 100 karakter)")
+		}
+		if !isValidEmailFormat(staffEmail) {
+			return nil, "", time.Time{}, errors.New("format email staf dapur tidak valid")
+		}
+		if staffEmail == ownerEmail {
+			return nil, "", time.Time{}, errors.New("email staf dapur harus berbeda dengan email pemilik")
+		}
+		if err := validatePasswordStrength(staffPassword); err != nil {
+			return nil, "", time.Time{}, errors.New("kata sandi staf dapur minimal 8 karakter")
+		}
+		var err error
+		staffHash, err = s.hasher.Hash(staffPassword)
+		if err != nil {
+			return nil, "", time.Time{}, err
+		}
+	}
+
+	ownerHash, err := s.hasher.Hash(req.Password)
+	if err != nil {
+		return nil, "", time.Time{}, err
+	}
+
+	rawToken, tokenHash, err := generateSessionToken()
+	if err != nil {
+		return nil, "", time.Time{}, err
+	}
+	expiresAt := time.Now().UTC().Add(SessionAbsoluteTTL)
+
+	if oldCookieToken != "" {
+		_ = s.repo.DeleteSessionByHash(ctx, HashToken(oldCookieToken))
+	}
+
+	owner, ws, staffCreated, err := s.repo.CreateWorkspaceWithOwner(ctx, repository.CreateWorkspaceAccountParams{
+		WorkspaceName:       wsName,
+		MonthlyFixedCostIDR: req.MonthlyFixedCostIDR,
+		OwnerName:           ownerName,
+		OwnerEmail:          ownerEmail,
+		OwnerPasswordHash:   ownerHash,
+		StaffName:           staffName,
+		StaffEmail:          staffEmail,
+		StaffPasswordHash:   staffHash,
+		SessionTokenHash:    tokenHash,
+		SessionExpiresAt:    expiresAt,
+	})
+	if err != nil {
+		if errors.Is(err, repository.ErrEmailTaken) {
+			return nil, "", time.Time{}, ErrEmailAlreadyRegistered
+		}
+		return nil, "", time.Time{}, err
+	}
+
+	me := buildAuthMeResponse(owner.ID, owner.Name, owner.Email, owner.Role, ws.ID, ws.Name, ws.MonthlyFixedCostIDR)
+	return &dto.RegisterResponse{
+		User:         me.User,
+		Workspace:    me.Workspace,
+		StaffCreated: staffCreated,
+	}, rawToken, expiresAt, nil
+}
+
+// ListStaff returns all kitchen STAFF members in the owner's workspace.
+func (s *AuthService) ListStaff(ctx context.Context, workspaceID int64) ([]dto.StaffMemberDTO, error) {
+	users, err := s.repo.ListStaffByWorkspace(ctx, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dto.StaffMemberDTO, 0, len(users))
+	for _, u := range users {
+		out = append(out, dto.StaffMemberDTO{
+			ID:        u.ID,
+			Name:      u.Name,
+			Email:     u.Email,
+			Role:      u.Role,
+			IsActive:  u.IsActive,
+			CreatedAt: u.CreatedAt.UTC().Format(time.RFC3339),
+		})
+	}
+	return out, nil
+}
+
+// CreateStaff validates and creates a new kitchen STAFF account inside workspaceID.
+func (s *AuthService) CreateStaff(ctx context.Context, workspaceID int64, req dto.CreateStaffRequest) (*dto.StaffMemberDTO, error) {
+	name := strings.TrimSpace(req.Name)
+	if len([]rune(name)) < 2 || len([]rune(name)) > 100 {
+		return nil, errors.New("nama staf dapur wajib diisi (2 hingga 100 karakter)")
+	}
+	email := NormalizeEmail(req.Email)
+	if !isValidEmailFormat(email) {
+		return nil, errors.New("format email staf dapur tidak valid")
+	}
+	if err := validatePasswordStrength(req.Password); err != nil {
+		return nil, err
+	}
+
+	pwHash, err := s.hasher.Hash(req.Password)
+	if err != nil {
+		return nil, err
+	}
+
+	u, err := s.repo.CreateStaffUser(ctx, workspaceID, name, email, pwHash)
+	if err != nil {
+		if errors.Is(err, repository.ErrEmailTaken) {
+			return nil, ErrEmailAlreadyRegistered
+		}
+		return nil, err
+	}
+	return &dto.StaffMemberDTO{
+		ID:        u.ID,
+		Name:      u.Name,
+		Email:     u.Email,
+		Role:      u.Role,
+		IsActive:  u.IsActive,
+		CreatedAt: u.CreatedAt.UTC().Format(time.RFC3339),
+	}, nil
+}
+
+// DeleteStaff removes a kitchen STAFF account belonging to workspaceID.
+func (s *AuthService) DeleteStaff(ctx context.Context, workspaceID, staffID int64) error {
+	if staffID <= 0 {
+		return errors.New("ID staf tidak valid")
+	}
+	return s.repo.DeleteStaffUser(ctx, workspaceID, staffID)
 }
 
 // LookupSession validates the session token against DB absolute and idle deadlines.

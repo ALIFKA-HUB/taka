@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -67,6 +68,83 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		SameSite: http.SameSiteLaxMode,
 	})
 	writeData(c, http.StatusOK, resp)
+}
+
+// Register creates a brand-new empty workspace + OWNER account (and optional STAFF account)
+// and immediately emits the HttpOnly session cookie.
+func (h *AuthHandler) Register(c *gin.Context) {
+	var req dto.RegisterRequest
+	if !DecodeStrictJSON(c, &req) {
+		return
+	}
+
+	oldToken, _ := c.Cookie(h.authSvc.CookieName())
+	resp, rawToken, expiresAt, err := h.authSvc.Register(c.Request.Context(), req, oldToken)
+	if err != nil {
+		if errors.Is(err, service.ErrEmailAlreadyRegistered) {
+			writeError(c, http.StatusConflict, "EMAIL_TAKEN", err.Error())
+			return
+		}
+		WriteServiceError(c, err)
+		return
+	}
+
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     h.authSvc.CookieName(),
+		Value:    rawToken,
+		Path:     "/",
+		MaxAge:   int(service.SessionAbsoluteTTL.Seconds()),
+		Expires:  expiresAt,
+		HttpOnly: true,
+		Secure:   h.authSvc.IsProduction(),
+		SameSite: http.SameSiteLaxMode,
+	})
+	writeData(c, http.StatusCreated, resp)
+}
+
+// ListStaff returns kitchen STAFF accounts in the OWNER's workspace.
+func (h *AuthHandler) ListStaff(c *gin.Context) {
+	u := middleware.MustUser(c)
+	items, err := h.authSvc.ListStaff(c.Request.Context(), u.WorkspaceID)
+	if err != nil {
+		WriteServiceError(c, err)
+		return
+	}
+	writeData(c, http.StatusOK, items)
+}
+
+// CreateStaff adds a new read-only kitchen STAFF account to the OWNER's workspace.
+func (h *AuthHandler) CreateStaff(c *gin.Context) {
+	u := middleware.MustUser(c)
+	var req dto.CreateStaffRequest
+	if !DecodeStrictJSON(c, &req) {
+		return
+	}
+	item, err := h.authSvc.CreateStaff(c.Request.Context(), u.WorkspaceID, req)
+	if err != nil {
+		if errors.Is(err, service.ErrEmailAlreadyRegistered) {
+			writeError(c, http.StatusConflict, "EMAIL_TAKEN", err.Error())
+			return
+		}
+		WriteServiceError(c, err)
+		return
+	}
+	writeData(c, http.StatusCreated, item)
+}
+
+// DeleteStaff revokes and removes a kitchen STAFF account in the OWNER's workspace.
+func (h *AuthHandler) DeleteStaff(c *gin.Context) {
+	u := middleware.MustUser(c)
+	staffID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || staffID <= 0 {
+		writeError(c, http.StatusBadRequest, "INVALID_ID", "ID staf tidak valid.")
+		return
+	}
+	if err := h.authSvc.DeleteStaff(c.Request.Context(), u.WorkspaceID, staffID); err != nil {
+		WriteServiceError(c, err)
+		return
+	}
+	writeData(c, http.StatusOK, gin.H{"deleted": true})
 }
 
 // Logout revokes the PostgreSQL session row and expires the browser cookie cleanly.

@@ -57,16 +57,16 @@ export function LedgerPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-[30px] md:text-[36px] font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--foreground)]">
-            Buku Besar Riwayat Harga
+            Riwayat Harga Bahan
           </h1>
           <p className="text-[15px] text-[var(--muted-foreground)] mt-1.5">
-            Jejak audit kronologis setiap perubahan harga bahan baku untuk transparansi UMKM &amp;
-            TEFA SMK.
+            Catatan otomatis setiap kali kamu memperbarui harga beli bahan baku di pasar atau
+            pemasok.
           </p>
         </div>
         <Link to="/ingredients">
           <Button variant="outline" size="lg">
-            Master Bahan Baku
+            Daftar Bahan Baku
             <ArrowRight className="h-[18px] w-[18px]" />
           </Button>
         </Link>
@@ -75,10 +75,9 @@ export function LedgerPage() {
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <CardTitle>Log Pergerakan Harga ({logs.length} entri)</CardTitle>
+            <CardTitle>Catatan Perubahan Harga ({logs.length} entri)</CardTitle>
             <CardDescription>
-              Diurutkan terbaru via composite index{' '}
-              <code className="font-mono text-[12px]">(workspace_id, changed_at DESC)</code>.
+              Diurutkan dari pembaruan harga paling baru agar tren kenaikan mudah dipantau.
             </CardDescription>
           </div>
           <div className="w-full sm:w-64">

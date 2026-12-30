@@ -20,6 +20,36 @@ export interface AuthMeResponse {
   workspace: Workspace;
 }
 
+export interface RegisterPayload {
+  workspace_name: string;
+  monthly_fixed_cost_idr: number;
+  owner_name: string;
+  email: string;
+  password: string;
+  staff_name?: string;
+  staff_email?: string;
+  staff_password?: string;
+}
+
+export interface RegisterResponse extends AuthMeResponse {
+  staff_created: boolean;
+}
+
+export interface StaffMember {
+  id: number;
+  name: string;
+  email: string;
+  role: UserRole;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface CreateStaffPayload {
+  name: string;
+  email: string;
+  password: string;
+}
+
 export interface Ingredient {
   id: number;
   name: string;

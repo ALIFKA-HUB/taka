@@ -32,6 +32,7 @@ import { ModalOverlay } from '@/components/ui/modal-overlay';
 export function SimulatorPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [loadingIngredients, setLoadingIngredients] = useState(true);
   const [sensitivity, setSensitivity] = useState<SensitivityItem[]>([]);
   const [shockMap, setShockMap] = useState<Record<number, number>>({});
   const [refreshTick, setRefreshTick] = useState(0);
@@ -42,6 +43,7 @@ export function SimulatorPage() {
   const appliedPresetRef = useRef(false);
 
   useEffect(() => {
+    setLoadingIngredients(true);
     Promise.all([fetchIngredients(), fetchIngredientSensitivity(10)])
       .then(([ings, sens]) => {
         setIngredients(ings);
@@ -49,6 +51,9 @@ export function SimulatorPage() {
       })
       .catch(err => {
         toast.error(err instanceof ApiError ? err.message : 'Gagal memuat daftar bahan baku.');
+      })
+      .finally(() => {
+        setLoadingIngredients(false);
       });
   }, []);
 
@@ -194,11 +199,11 @@ export function SimulatorPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[30px] md:text-[36px] font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--foreground)]">
-            Simulator Price-Shock
+            Simulasi Kenaikan Harga
           </h1>
           <p className="text-[15px] text-[var(--muted-foreground)] mt-1.5">
-            Uji ketahanan seluruh menu terhadap fluktuasi harga pasar dalam 1 round-trip PostgreSQL
-            CTE.
+            Geser kenaikan harga bahan di pasar untuk melihat dampaknya ke untung menu dan saran
+            harga jual baru.
           </p>
         </div>
 
@@ -303,11 +308,24 @@ export function SimulatorPage() {
             </div>
 
             <div className="border-t border-[var(--border)] pt-4 space-y-2.5 max-h-[580px] overflow-y-auto pr-1">
-              {orderedIngredients.length === 0 ? (
+              {loadingIngredients ? (
                 <div className="space-y-3">
                   {[1, 2, 3, 4].map(i => (
                     <Skeleton key={i} className="h-16 w-full" />
                   ))}
+                </div>
+              ) : orderedIngredients.length === 0 ? (
+                <div className="rounded-[14px] bg-[var(--muted)] p-4 text-center space-y-2.5">
+                  <p className="text-[13.5px] font-medium text-[var(--foreground)]">
+                    Belum ada bahan baku untuk disimulasikan
+                  </p>
+                  <p className="text-[12px] text-[var(--muted-foreground)]">
+                    Tambahkan bahan belanja dan resep dulu, lalu balik ke sini untuk uji kenaikan
+                    harga pasar.
+                  </p>
+                  <Link to="/ingredients" className="inline-block pt-1">
+                    <Button size="sm">Tambah Bahan Pertama</Button>
+                  </Link>
                 </div>
               ) : (
                 orderedIngredients.map(ing => {

@@ -7,14 +7,20 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { fetchMeRequest, loginRequest, logoutRequest } from '@/features/auth/api/auth-api';
-import type { AuthUser, Workspace } from '@/types/api';
+import {
+  fetchMeRequest,
+  loginRequest,
+  logoutRequest,
+  registerRequest,
+} from '@/features/auth/api/auth-api';
+import type { AuthUser, RegisterPayload, RegisterResponse, Workspace } from '@/types/api';
 
 interface AuthContextValue {
   user: AuthUser | null;
   workspace: Workspace | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
+  register: (payload: RegisterPayload) => Promise<RegisterResponse>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
@@ -50,6 +56,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return me.user;
   }, []);
 
+  const register = useCallback(async (payload: RegisterPayload): Promise<RegisterResponse> => {
+    const res = await registerRequest(payload);
+    setUser(res.user);
+    setWorkspace(res.workspace);
+    try {
+      window.localStorage.setItem(`takarmargin-tour-pending-${res.workspace.id}`, '1');
+    } catch {
+      // ignore storage restrictions
+    }
+    return res;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await logoutRequest();
@@ -60,8 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, workspace, isLoading, login, logout, refreshSession }),
-    [user, workspace, isLoading, login, logout, refreshSession]
+    () => ({ user, workspace, isLoading, login, register, logout, refreshSession }),
+    [user, workspace, isLoading, login, register, logout, refreshSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
