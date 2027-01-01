@@ -36,9 +36,24 @@ func TestRegisterValidationGuards(t *testing.T) {
 			wantErr: "format email",
 		},
 		{
+			name:    "malformed domain email rejected",
+			req:     dto.RegisterRequest{WorkspaceName: "Warung Budi", OwnerName: "Budi", Email: "budi@.com", Password: "password123"},
+			wantErr: "format email",
+		},
+		{
 			name:    "short password rejected",
 			req:     dto.RegisterRequest{WorkspaceName: "Warung Budi", OwnerName: "Budi", Email: "budi@warung.id", Password: "123"},
 			wantErr: "minimal 8",
+		},
+		{
+			name:    "letters-only password rejected",
+			req:     dto.RegisterRequest{WorkspaceName: "Warung Budi", OwnerName: "Budi", Email: "budi@warung.id", Password: "alifkaareiga"},
+			wantErr: "huruf dan angka",
+		},
+		{
+			name:    "password with space rejected",
+			req:     dto.RegisterRequest{WorkspaceName: "Warung Budi", OwnerName: "Budi", Email: "budi@warung.id", Password: "takar 2027"},
+			wantErr: "spasi",
 		},
 		{
 			name: "staff email matching owner email rejected",

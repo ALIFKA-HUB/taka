@@ -10,6 +10,7 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+	"unicode"
 
 	"takarmargin/internal/dto"
 	"takarmargin/internal/model"
@@ -33,7 +34,7 @@ var ErrEmailAlreadyRegistered = errors.New("email sudah terdaftar, gunakan email
 var ErrValidation = errors.New("input tidak valid")
 
 func isValidEmailFormat(raw string) bool {
-	if raw == "" || len(raw) > 160 {
+	if raw == "" || len(raw) > 160 || strings.Contains(raw, "..") || strings.ContainsAny(raw, " \t\r\n") {
 		return false
 	}
 	addr, err := mail.ParseAddress(raw)
@@ -41,15 +42,40 @@ func isValidEmailFormat(raw string) bool {
 		return false
 	}
 	parts := strings.Split(raw, "@")
-	return len(parts) == 2 && parts[0] != "" && strings.Contains(parts[1], ".") && !strings.HasPrefix(parts[1], ".") && !strings.HasSuffix(parts[1], ".")
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return false
+	}
+	local, domain := parts[0], parts[1]
+	if strings.HasPrefix(local, ".") || strings.HasSuffix(local, ".") {
+		return false
+	}
+	lastDot := strings.LastIndex(domain, ".")
+	if lastDot <= 0 || len(domain)-lastDot-1 < 2 {
+		return false
+	}
+	return !strings.HasPrefix(domain, ".") && !strings.HasSuffix(domain, ".")
 }
 
 func validatePasswordStrength(password string) error {
-	if len(password) < 8 {
+	if len([]rune(password)) < 8 {
 		return errors.New("kata sandi minimal 8 karakter")
 	}
 	if len([]byte(password)) > 72 {
 		return errors.New("kata sandi maksimal 72 karakter")
+	}
+	if strings.ContainsAny(password, " \t\r\n") {
+		return errors.New("kata sandi tidak boleh mengandung spasi")
+	}
+	var hasLetter, hasDigit bool
+	for _, r := range password {
+		if unicode.IsLetter(r) {
+			hasLetter = true
+		} else if unicode.IsDigit(r) {
+			hasDigit = true
+		}
+	}
+	if !hasLetter || !hasDigit {
+		return errors.New("kata sandi wajib mengandung kombinasi huruf dan angka")
 	}
 	return nil
 }
@@ -189,7 +215,7 @@ func (s *AuthService) Register(
 			return nil, "", time.Time{}, errors.New("email staf dapur harus berbeda dengan email pemilik")
 		}
 		if err := validatePasswordStrength(staffPassword); err != nil {
-			return nil, "", time.Time{}, errors.New("kata sandi staf dapur minimal 8 karakter")
+			return nil, "", time.Time{}, errors.New("kata sandi staf dapur: " + err.Error())
 		}
 		var err error
 		staffHash, err = s.hasher.Hash(staffPassword)

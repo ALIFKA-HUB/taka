@@ -8,6 +8,7 @@ import {
 } from '@/features/auth/api/auth-api';
 import { ApiError } from '@/lib/api-client';
 import { formatDateTimeID } from '@/lib/format';
+import { validateEmailError, validateNameError, validatePasswordError } from '@/lib/validation';
 import type { StaffMember } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Input, Skeleton } from '@/components/ui/input';
@@ -56,16 +57,19 @@ export function StaffManagementModal({ open, onClose }: StaffManagementModalProp
     e.preventDefault();
     setFormError(null);
 
-    if (name.trim().length < 2) {
-      setFormError('Nama staf minimal 2 karakter.');
+    const nameErr = validateNameError(name, 'Nama staf', 2, 100);
+    if (nameErr) {
+      setFormError(nameErr);
       return;
     }
-    if (!email.trim().includes('@')) {
-      setFormError('Masukkan alamat email staf yang valid.');
+    const emailErr = validateEmailError(email, 'Email staf');
+    if (emailErr) {
+      setFormError(emailErr);
       return;
     }
-    if (password.length < 8) {
-      setFormError('Kata sandi staf minimal 8 karakter.');
+    const passErr = validatePasswordError(password, 'Kata sandi staf');
+    if (passErr) {
+      setFormError(passErr);
       return;
     }
 
@@ -173,13 +177,15 @@ export function StaffManagementModal({ open, onClose }: StaffManagementModalProp
             <div className="flex-1">
               <label className="block text-[12px] font-medium text-[var(--foreground)] mb-1">
                 Kata Sandi <span className="text-[var(--fy-rose)]">*</span>{' '}
-                <span className="font-normal text-[var(--fy-faint)]">(min. 8 karakter)</span>
+                <span className="font-normal text-[var(--fy-faint)]">
+                  (8–72 karakter, huruf &amp; angka, tanpa spasi)
+                </span>
               </label>
               <Input
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="Minimal 8 karakter"
+                placeholder="Contoh: Dapur2027"
               />
             </div>
             <Button type="submit" disabled={submitting} className="sm:shrink-0">

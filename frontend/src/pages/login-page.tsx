@@ -22,13 +22,28 @@ import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/format';
+import {
+  checkPasswordRules,
+  isValidEmail,
+  validateEmailError,
+  validateFixedCostError,
+  validateNameError,
+  validatePasswordError,
+} from '@/lib/validation';
 import { TakaLogoMark, TakaMascot } from '@/components/brand/taka-mascot';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle-button';
 
 const loginSchema = z.object({
-  email: z.string().trim().email('Masukkan alamat email yang valid.'),
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Alamat email wajib diisi.')
+    .refine(
+      isValidEmail,
+      'Format email harus mengandung "@" dan domain valid (contoh: nama@gmail.com).'
+    ),
   password: z.string().min(1, 'Kata sandi wajib diisi.'),
 });
 
@@ -91,6 +106,45 @@ function FieldBadge({ required }: { required?: boolean }) {
   );
 }
 
+function InlineFieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p className="mt-1.5 flex items-center gap-1 text-[12px] font-medium text-[var(--fy-rose)]">
+      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+      <span>{message}</span>
+    </p>
+  );
+}
+
+function PasswordRulesList({ password }: { password: string }) {
+  const rules = checkPasswordRules(password);
+  const touched = password.length > 0;
+  const items = [
+    { ok: rules.minLen && rules.maxLen, label: '8–72 karakter' },
+    { ok: rules.hasLetter && rules.hasDigit, label: 'Huruf & angka' },
+    { ok: rules.noSpaces, label: 'Tanpa spasi' },
+  ];
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {items.map(it => (
+        <span
+          key={it.label}
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+            touched && it.ok
+              ? 'bg-[var(--fy-100)] text-[var(--fy-accent-ink)]'
+              : touched && !it.ok
+                ? 'bg-[var(--fy-rose-bg)] text-[var(--fy-rose)]'
+                : 'bg-[var(--muted)] text-[var(--muted-foreground)]'
+          }`}
+        >
+          <CheckCircle2 className="h-3 w-3 shrink-0" />
+          {it.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function LoginPage() {
   const { user, login, register: registerAccount } = useAuth();
   const navigate = useNavigate();
@@ -116,6 +170,16 @@ export function LoginPage() {
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
   const [regSubmitting, setRegSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors(prev => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
 
   useEffect(() => {
     const paramMode = searchParams.get('mode');
@@ -180,40 +244,46 @@ export function LoginPage() {
   const handleStep1Next = (e: React.FormEvent) => {
     e.preventDefault();
     setServerError(null);
-    const trimmedEmail = ownerEmail.trim();
-    if (!trimmedEmail.includes('@') || !trimmedEmail.includes('.')) {
-      setServerError('Masukkan alamat email yang valid.');
+    const errs: Record<string, string> = {};
+    const emailErr = validateEmailError(ownerEmail);
+    if (emailErr) errs.ownerEmail = emailErr;
+    const passErr = validatePasswordError(ownerPassword);
+    if (passErr) errs.ownerPassword = passErr;
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
       return;
     }
-    if (ownerPassword.length < 8) {
-      setServerError('Kata sandi minimal 8 karakter.');
-      return;
-    }
+    setFieldErrors({});
     setRegStep(2);
   };
 
   const handleStep2Next = (e: React.FormEvent) => {
     e.preventDefault();
     setServerError(null);
-    if (ownerName.trim().length < 2) {
-      setServerError('Nama pemilik wajib diisi (minimal 2 karakter).');
+    const errs: Record<string, string> = {};
+    const nameErr = validateNameError(ownerName, 'Nama pemilik', 2, 100);
+    if (nameErr) errs.ownerName = nameErr;
+    const wsErr = validateNameError(workspaceName, 'Nama usaha / kedai', 2, 120);
+    if (wsErr) errs.workspaceName = wsErr;
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
       return;
     }
-    if (workspaceName.trim().length < 2) {
-      setServerError('Nama usaha / kedai wajib diisi (minimal 2 karakter).');
-      return;
-    }
+    setFieldErrors({});
     setRegStep(3);
   };
 
   const handleStep3Next = (e: React.FormEvent) => {
     e.preventDefault();
     setServerError(null);
-    const parsedFixedCost = Number(fixedCostInput.replace(/[^\d]/g, '')) || 0;
-    if (parsedFixedCost < 0) {
-      setServerError('Biaya tetap bulanan tidak boleh negatif.');
+    const costErr = validateFixedCostError(fixedCostInput);
+    if (costErr) {
+      setFieldErrors({ fixedCost: costErr });
       return;
     }
+    setFieldErrors({});
     setRegStep(4);
   };
 
@@ -221,30 +291,33 @@ export function LoginPage() {
     e.preventDefault();
     setServerError(null);
 
-    const parsedFixedCost = Number(fixedCostInput.replace(/[^\d]/g, '')) || 0;
-    if (parsedFixedCost < 0) {
-      setServerError('Biaya tetap bulanan tidak boleh negatif.');
+    const costErr = validateFixedCostError(fixedCostInput);
+    if (costErr) {
+      setFieldErrors({ fixedCost: costErr });
+      setRegStep(3);
       return;
     }
+    const parsedFixedCost = Number(fixedCostInput.trim() || '0');
 
     if (addStaffNow) {
-      if (staffName.trim().length < 2) {
-        setServerError('Nama staf dapur minimal 2 karakter (atau pilih "Masak Sendiri Dulu").');
-        return;
+      const errs: Record<string, string> = {};
+      const sNameErr = validateNameError(staffName, 'Nama staf dapur', 2, 100);
+      if (sNameErr) errs.staffName = sNameErr;
+      const sEmailErr = validateEmailError(staffEmail, 'Email staf dapur');
+      if (sEmailErr) {
+        errs.staffEmail = sEmailErr;
+      } else if (staffEmail.trim().toLowerCase() === ownerEmail.trim().toLowerCase()) {
+        errs.staffEmail = 'Email staf dapur harus berbeda dari email pemilik.';
       }
-      if (!staffEmail.trim().includes('@') || !staffEmail.trim().includes('.')) {
-        setServerError('Format email staf dapur tidak valid.');
-        return;
-      }
-      if (staffEmail.trim().toLowerCase() === ownerEmail.trim().toLowerCase()) {
-        setServerError('Email staf dapur harus berbeda dari email pemilik.');
-        return;
-      }
-      if (staffPassword.length < 8) {
-        setServerError('Kata sandi staf dapur minimal 8 karakter.');
+      const sPassErr = validatePasswordError(staffPassword, 'Kata sandi staf');
+      if (sPassErr) errs.staffPassword = sPassErr;
+
+      if (Object.keys(errs).length > 0) {
+        setFieldErrors(errs);
         return;
       }
     }
+    setFieldErrors({});
 
     setRegSubmitting(true);
     try {
@@ -666,10 +739,21 @@ export function LoginPage() {
                             type="email"
                             autoComplete="email"
                             value={ownerEmail}
-                            onChange={e => setOwnerEmail(e.target.value)}
+                            onChange={e => {
+                              setOwnerEmail(e.target.value);
+                              clearFieldError('ownerEmail');
+                            }}
                             placeholder="nama@usahamu.id"
-                            className="h-12"
+                            aria-invalid={Boolean(fieldErrors.ownerEmail)}
+                            className={`h-12 ${fieldErrors.ownerEmail ? 'ring-1 ring-[var(--fy-rose)]' : ''}`}
                           />
+                          <InlineFieldError message={fieldErrors.ownerEmail} />
+                          {!fieldErrors.ownerEmail && (
+                            <p className="mt-1 text-[11.5px] text-[var(--fy-faint)]">
+                              Wajib mengandung tanda &ldquo;@&rdquo; &amp; domain valid (contoh:
+                              sari@gmail.com).
+                            </p>
+                          )}
                         </div>
 
                         <div>
@@ -686,9 +770,13 @@ export function LoginPage() {
                               type={showRegPassword ? 'text' : 'password'}
                               autoComplete="new-password"
                               value={ownerPassword}
-                              onChange={e => setOwnerPassword(e.target.value)}
-                              placeholder="Minimal 8 karakter"
-                              className="h-12 pr-11"
+                              onChange={e => {
+                                setOwnerPassword(e.target.value);
+                                clearFieldError('ownerPassword');
+                              }}
+                              placeholder="Contoh: Takar2027"
+                              aria-invalid={Boolean(fieldErrors.ownerPassword)}
+                              className={`h-12 pr-11 ${fieldErrors.ownerPassword ? 'ring-1 ring-[var(--fy-rose)]' : ''}`}
                             />
                             <button
                               type="button"
@@ -703,6 +791,8 @@ export function LoginPage() {
                               )}
                             </button>
                           </div>
+                          <PasswordRulesList password={ownerPassword} />
+                          <InlineFieldError message={fieldErrors.ownerPassword} />
                         </div>
 
                         <Button type="submit" className="w-full mt-2" size="lg">
@@ -738,11 +828,17 @@ export function LoginPage() {
                           </label>
                           <Input
                             id="reg-owner"
+                            maxLength={100}
                             value={ownerName}
-                            onChange={e => setOwnerName(e.target.value)}
-                            placeholder="Contoh: Sari Wijaya"
-                            className="h-11"
+                            onChange={e => {
+                              setOwnerName(e.target.value);
+                              clearFieldError('ownerName');
+                            }}
+                            placeholder="Contoh: Sari Wijaya (min. 2 huruf)"
+                            aria-invalid={Boolean(fieldErrors.ownerName)}
+                            className={`h-11 ${fieldErrors.ownerName ? 'ring-1 ring-[var(--fy-rose)]' : ''}`}
                           />
+                          <InlineFieldError message={fieldErrors.ownerName} />
                         </div>
 
                         <div>
@@ -755,11 +851,17 @@ export function LoginPage() {
                           </label>
                           <Input
                             id="reg-ws"
+                            maxLength={120}
                             value={workspaceName}
-                            onChange={e => setWorkspaceName(e.target.value)}
+                            onChange={e => {
+                              setWorkspaceName(e.target.value);
+                              clearFieldError('workspaceName');
+                            }}
                             placeholder="Contoh: Warung Ayam Bakar Bu Sari"
-                            className="h-11"
+                            aria-invalid={Boolean(fieldErrors.workspaceName)}
+                            className={`h-11 ${fieldErrors.workspaceName ? 'ring-1 ring-[var(--fy-rose)]' : ''}`}
                           />
+                          <InlineFieldError message={fieldErrors.workspaceName} />
                         </div>
 
                         <div>
@@ -840,14 +942,24 @@ export function LoginPage() {
                           </p>
                           <Input
                             id="reg-fixed"
-                            type="number"
-                            min={0}
-                            step={50000}
+                            type="text"
+                            inputMode="numeric"
                             value={fixedCostInput}
-                            onChange={e => setFixedCostInput(e.target.value)}
+                            onChange={e => {
+                              setFixedCostInput(e.target.value.replace(/[^\d]/g, ''));
+                              clearFieldError('fixedCost');
+                            }}
                             placeholder="0"
-                            className="h-11 num-tabular"
+                            aria-invalid={Boolean(fieldErrors.fixedCost)}
+                            className={`h-11 num-tabular ${fieldErrors.fixedCost ? 'ring-1 ring-[var(--fy-rose)]' : ''}`}
                           />
+                          <InlineFieldError message={fieldErrors.fixedCost} />
+                          {!fieldErrors.fixedCost && (
+                            <p className="text-[11.5px] text-[var(--fy-accent-ink)] num-tabular">
+                              Terbaca: <strong>{formatIDR(Number(fixedCostInput) || 0)}</strong> /
+                              bulan (hanya angka, maks. Rp 1 triliun).
+                            </p>
+                          )}
                           <div className="flex flex-wrap gap-1.5">
                             {FIXED_COST_PRESETS.map(p => (
                               <button
@@ -972,28 +1084,51 @@ export function LoginPage() {
                             <p className="text-[12px] font-semibold text-[var(--foreground)]">
                               Data Login Staf Dapur
                             </p>
-                            <Input
-                              value={staffName}
-                              onChange={e => setStaffName(e.target.value)}
-                              placeholder="Nama Staf (mis. Dina - Kepala Dapur)"
-                              className="h-10"
-                            />
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
                               <Input
-                                type="email"
-                                value={staffEmail}
-                                onChange={e => setStaffEmail(e.target.value)}
-                                placeholder="Email login staf"
-                                className="h-10"
+                                maxLength={100}
+                                value={staffName}
+                                onChange={e => {
+                                  setStaffName(e.target.value);
+                                  clearFieldError('staffName');
+                                }}
+                                placeholder="Nama Staf (mis. Dina - Kepala Dapur)"
+                                aria-invalid={Boolean(fieldErrors.staffName)}
+                                className={`h-10 ${fieldErrors.staffName ? 'ring-1 ring-[var(--fy-rose)]' : ''}`}
                               />
-                              <Input
-                                type="password"
-                                value={staffPassword}
-                                onChange={e => setStaffPassword(e.target.value)}
-                                placeholder="Kata sandi min. 8 huruf"
-                                className="h-10"
-                              />
+                              <InlineFieldError message={fieldErrors.staffName} />
                             </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <div>
+                                <Input
+                                  type="email"
+                                  value={staffEmail}
+                                  onChange={e => {
+                                    setStaffEmail(e.target.value);
+                                    clearFieldError('staffEmail');
+                                  }}
+                                  placeholder="dapur@usahamu.id"
+                                  aria-invalid={Boolean(fieldErrors.staffEmail)}
+                                  className={`h-10 ${fieldErrors.staffEmail ? 'ring-1 ring-[var(--fy-rose)]' : ''}`}
+                                />
+                                <InlineFieldError message={fieldErrors.staffEmail} />
+                              </div>
+                              <div>
+                                <Input
+                                  type="password"
+                                  value={staffPassword}
+                                  onChange={e => {
+                                    setStaffPassword(e.target.value);
+                                    clearFieldError('staffPassword');
+                                  }}
+                                  placeholder="Contoh: Dapur2027"
+                                  aria-invalid={Boolean(fieldErrors.staffPassword)}
+                                  className={`h-10 ${fieldErrors.staffPassword ? 'ring-1 ring-[var(--fy-rose)]' : ''}`}
+                                />
+                                <InlineFieldError message={fieldErrors.staffPassword} />
+                              </div>
+                            </div>
+                            <PasswordRulesList password={staffPassword} />
                           </div>
                         )}
 
