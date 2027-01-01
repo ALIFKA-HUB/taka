@@ -203,6 +203,52 @@ func TestEstimateYieldLocalBenchmarks(t *testing.T) {
 	if res.SuggestedYieldPct != 65 {
 		t.Errorf("expected 65%% yield for udang, got %.1f%%", res.SuggestedYieldPct)
 	}
+
+	chicken, err := svc.EstimateYield(context.Background(), dto.YieldEstimateRequest{
+		IngredientName: "Dada ayam fillet",
+		PurchaseUnit:   "kg",
+	})
+	if err != nil {
+		t.Fatalf("unexpected chicken yield error: %v", err)
+	}
+	if chicken.SuggestedYieldPct < 70 || chicken.SuggestedYieldPct > 82 {
+		t.Errorf("expected cooked yield for dada ayam fillet in 70%%-82%%, got %.1f%%", chicken.SuggestedYieldPct)
+	}
+}
+
+func TestEstimateYieldGuardsRawTrimmingOutlierFromLLM(t *testing.T) {
+	// Simulate an LLM returning 95% raw-trimming-only yield for chicken breast fillet,
+	// ignoring 20%-30% cooking moisture loss. Sanity guard must fall back to cooked benchmark.
+	var capturedPrompt string
+	outlierSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		raw, _ := json.Marshal(body)
+		capturedPrompt = string(raw)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"suggested_yield_pct\":95,\"range_label\":\"90% - 100%\",\"reason\":\"Susut sangat kecil karena hanya pembersihan lemak.\"}"}]}}]}`))
+	}))
+	defer outlierSrv.Close()
+
+	svc := NewCopilotService(&stubRecipeReader{}, &stubIngredientReader{}, &stubSimulator{}, CopilotAIConfig{
+		PrimaryProvider: "gemini",
+		GeminiAPIKey:    "test-key",
+		GeminiURL:       outlierSrv.URL,
+	})
+
+	est, err := svc.EstimateYield(context.Background(), dto.YieldEstimateRequest{
+		IngredientName: "Dada ayam fillet",
+		PurchaseUnit:   "kg",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(capturedPrompt, "cooking loss") || !strings.Contains(capturedPrompt, "70% - 80%") {
+		t.Errorf("expected prompt to include cooking loss guidance and benchmark anchor, got: %s", capturedPrompt)
+	}
+	if est.SuggestedYieldPct != 78 || est.Source != "local_analytics" {
+		t.Errorf("expected outlier 95%% to fall back to cooked benchmark 78%% (local_analytics), got %.1f%% (%s)", est.SuggestedYieldPct, est.Source)
+	}
 }
 
 func TestCopilotDualProviderFailoverGeminiToGroq(t *testing.T) {

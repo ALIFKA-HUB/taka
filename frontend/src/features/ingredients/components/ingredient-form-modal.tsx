@@ -258,6 +258,10 @@ function IngredientFormBody({ editing, onClose, onSaved }: Omit<IngredientFormMo
             <p className="text-[var(--muted-foreground)] mt-0.5 leading-relaxed">
               {yieldHint.reason}
             </p>
+            <p className="text-[11px] text-[var(--muted-foreground)]/85 mt-1 leading-snug">
+              Basis berat bersih siap saji (sudah termasuk susut kupas &amp; masak). Jika resep
+              menimbang bahan mentah, kamu bisa menyesuaikan angkanya lebih tinggi.
+            </p>
           </div>
         </div>
       )}
