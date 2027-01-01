@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taka | Uji E2E &amp; Audit POV Juri</title>
+<style>
+body{font:16px/1.6 system-ui,-apple-system,sans-serif;background:#f6f5ef;color:#173633;max-width:1150px;margin:auto;padding:4vw}
+header{background:#103c36;color:#fff;padding:4%;border-radius:16px}
+h1{font-size:clamp(26px,4vw,46px);margin:8px 0}
+aside{padding:20px;background:#ffebd6;color:#733000;border-left:5px solid #bd5500;margin:22px 0;border-radius:0 12px 12px 0}
+a{color:inherit}
+nav{display:flex;gap:14px;flex-wrap:wrap;margin:20px 0 8px}
+nav a{background:#e7eee8;padding:6px 12px;border-radius:999px;text-decoration:none;font-size:14px;font-weight:600;color:#103c36}
+nav a:hover{background:#d4e5d8}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px;margin-top:14px}
+h2{grid-column:1/-1;margin:22px 0 0}
+figure{margin:0;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(16,60,54,.07)}
+img{width:100%;display:block}
+figcaption{padding:14px;font-weight:600;font-size:14.5px}
+figure:target{outline:4px solid coral}
+ol{padding-left:20px;margin:10px 0}
+li{margin:4px 0}
+</style>
+</head>
+<body>
+<header>
+  TAKA (TAKARMARGIN) &nbsp; / &nbsp; 1 JANUARI 2027
+  <h1>Uji End-to-End &amp; POV Juri</h1>
+  25 screenshot (21 alur + 4 uji ulang) &nbsp; &middot; &nbsp; 0 error konsol/jaringan &nbsp; &middot; &nbsp; 4/4 endpoint RBAC Staf HTTP 403 &nbsp; &middot; &nbsp; 4 temuan POV juri diperbaiki
+</header>
+
+<h2 id="retest">Uji ulang temuan POV juri &middot; Lulus</h2>
+<p>1 Januari 2027 (commit <code>aab1260</code> live di <a href="https://taka-murex.vercel.app" target="_blank" rel="noreferrer">taka-murex.vercel.app</a>). Seluruh 4 catatan sudut pandang juri sudah diperbaiki dan diuji ulang di produksi: (1) Hero Landing Page &amp; kartu pratinjau memakai bahasa Indonesia seragam dan tombol <b>Coba Demo Pemilik (1 Klik)</b> terverifikasi langsung masuk ke <code>/dashboard</code> dalam 1 klik, (2) Simulator &amp; drawer rekomendasi memakai istilah lugas (<code>Rata-rata Untung</code>, <code>Bulat Rp500</code>, <code>Buka Editor Resep Ini</code>), (3) kolom pilih bahan di Detail Resep diperlebar agar <code>Dada Ayam Fillet (g &middot; yield 80%)</code> tampil utuh, dan (4) Tur Panduan Langkah 6 otomatis auto-scroll dan berlabuh di kanan atas (<code>cardTop: 96px</code>). Seluruh tes Go (<code>handler</code>, <code>middleware</code>, <code>service</code>), Prettier, ESLint, dan build produksi lulus.</p>
+
+<main>
+  <figure><a href="screenshots/fix-1.png"><img src="screenshots/fix-1.png" alt="Landing Hero & pratinjau dasbor pasca perbaikan"></a><figcaption>Fix 1 &middot; Landing Hero seragam &amp; 1-klik Demo Pemilik</figcaption></figure>
+  <figure><a href="screenshots/fix-2.png"><img src="screenshots/fix-2.png" alt="Simulator & drawer rekomendasi berbahasa lugas"></a><figcaption>Fix 2 &middot; Simulator &amp; Rekomendasi lugas (Bulat Rp500)</figcaption></figure>
+  <figure><a href="screenshots/fix-3.png"><img src="screenshots/fix-3.png" alt="Dropdown bahan Detail Resep tampil utuh"></a><figcaption>Fix 3 &middot; Dropdown bahan Detail Resep utuh</figcaption></figure>
+  <figure><a href="screenshots/fix-4.png"><img src="screenshots/fix-4.png" alt="Tur Panduan Langkah 6 kanan atas"></a><figcaption>Fix 4 &middot; Tur Langkah 6 auto-scroll &amp; kanan atas</figcaption></figure>
+</main>
+
+<aside>
+  <b>Temuan awal POV juri sebelum perbaikan &middot; Istilah teknis, dropdown sempit, &amp; posisi kartu tur</b><br>
+  Saat meninjau sebagai juri pertama kali: (a) Landing Hero masih mencampur istilah <code>AP &rarr; EP</code>, <code>60fps</code>, <code>RBAC</code>, dan <code>Penalti yield</code> di pratinjau padahal dasbor aslinya sudah memakai <code>Biaya susut masak</code> (<a href="#s1">lihat bukti 1</a>), (b) drawer Simulator masih menyebut <code>Solusi deterministik</code>, <code>Ceiling Rp500</code>, dan <code>BOM Builder</code> (<a href="#s15">lihat bukti 15</a>), (c) nama bahan di dropdown Detail Resep terpotong di ujung kanan (<a href="#s13">lihat bukti 13</a>), dan (d) kartu Tur Langkah 6 berlabuh di kanan bawah sehingga menutup sebagian kolom kanan baris 3&ndash;5 tabel menu (<a href="#s6">lihat bukti 6</a>). Keempatnya telah diperbaiki dan diverifikasi ulang pada bagian <b>Uji ulang</b> di atas. Catatan Q&amp;A: di Mode Dapur Staf (<a href="#s19">bukti 19</a>), <code>Harga Kasir Rp 17.500</code> adalah harga menu publik pelanggan&mdash;bukan rahasia modal/HPP yang terkunci <code>403</code> di API.
+</aside>
+
+<p><b>Alur Registrasi &amp; Ruang Usaha Kosong.</b> Validasi Langkah 1 menolak email tanpa <code>@</code> (<code>bukanemail</code>) serta sandi tanpa angka (<code>alifkaareiga</code>) secara inline dengan checklist live. Pendaftaran 4 langkah (Email &amp; Sandi &rarr; Profil Usaha &rarr; Biaya Tetap Rp 2.500.000 &rarr; Buat Akun Staf Dapur) berjalan dalam 1 transaksi ACID PostgreSQL, otomatis memunculkan Tur Panduan 6 langkah (termasuk sorotan langsung Sidebar kiri &amp; tombol <b>Lewati Tur</b>), menampilkan kartu 3 Langkah Simpel dengan BEP bersih <code>&mdash;</code>, mencatat bahan baru langsung ke <b>Riwayat Harga</b>, dan mendaftarkan staf di modal <b>Tim Dapur</b>. Workspace uji <code>Warung Uji Juri 4851</code> telah dibersihkan dari Neon DB usai verifikasi.</p>
+
+<p><b>Kalkulasi Eksak, Simulasi Shock &amp; Dual-AI Copilot.</b> Pada katalog demo <code>TEFA Kuliner &amp; Kedai Nusantara</code> (5 menu aktif, biaya tetap Rp 4.500.000/bln), rata-rata margin tercatat <b>29,35%</b> (untung Rp 6.144/porsi, BEP 733 porsi/bln, Top Risiko #1 <code>Dada Ayam Fillet</code> -Rp 2.220). Resep <code>Nasi Ayam Geprek Sambal Rawit</code> memperlihatkan penalti susut masak <b>+Rp 1.785</b> (HPP riil Rp 13.565 vs modal beli mentah Rp 9.580). Preset <code>Ayam +25% &amp; Cabai +80%</code> menurunkan margin katalog menjadi <b>19,08%</b> (BEP melonjak ke 1.061 porsi) serta menghadirkan Opsi A (naik harga bulat Rp500) dan Opsi B (efisiensi gramasi dengan batas wajar 40%). <b>Taka Copilot</b> membuktikan auto-failover live ke <code>Groq &middot; openai/gpt-oss-120b</code>, memori percakapan multi-turn (<code>"Naikkan harga jualnya jadi 20000"</code> otomatis merujuk ke <code>Paket Hemat Geprek + Telur Promo</code> dengan kartu konfirmasi 1-klik), dan blokir anti-abuse 0ms saat diminta membuat skrip Python.</p>
+
+<p><b>Keamanan RBAC &amp; Lingkungan Uji.</b> Akun <b>Demo Staf Dapur</b> hanya melihat <code>Buku Resep Dapur</code> dengan kalkulator skala produksi (<code>1 &rarr; 10 Porsi</code>: Dada Ayam 1.200 g saji / ambil mentah 1.500 g) tanpa data HPP/margin. Uji penetrasi langsung pada 4 endpoint sensitif Owner (<code>/api/v1/ingredients</code>, <code>/api/v1/recipes</code>, <code>/api/v1/simulations/price-shock</code>, <code>/api/v1/workspace/staff</code>) seluruhnya merespons <b>HTTP 403 Forbidden</b>, dan Asisten Dapur menolak pertanyaan HPP/margin. Pengujian dijalankan langsung pada produksi live Vercel (<code>https://taka-murex.vercel.app</code>) + Neon PostgreSQL + Dual-AI Gemini/Groq melalui Chrome Headless CDP pada viewport Desktop <code>1440&times;900</code> dan Mobile <code>390&times;844</code> (<code>0px</code> overflow, <code>0</code> console/page error). Klik gambar mana saja untuk membuka ukuran penuh.</p>
+
+<p><b>Urutan Demo Live 3 Menit untuk Juri:</b></p>
+<ol>
+  <li><b>0:00&ndash;0:30 (Landing &amp; Hook):</b> Tunjukkan Maskot 3D &amp; klik preset <i>Ekstrem Lebaran</i> di Mini Simulator (&minus;4,6% Rugi &rarr; saran Rp 26.500).</li>
+  <li><b>0:30&ndash;1:15 (Dasbor &amp; Susut AP&rarr;EP):</b> Klik <i>Coba Demo Pemilik (1 Klik)</i> &rarr; sorot Top Risiko #1 Ayam Fillet &rarr; buka Detail Resep Ayam Geprek (+Rp 1.785 susut masak).</li>
+  <li><b>1:15&ndash;2:05 (Simulasi + Dual-AI Copilot):</b> Uji preset <i>Ayam +25% &amp; Cabai +80%</i> &rarr; buka Rekomendasi Opsi A vs Opsi B &rarr; tekan <code>Ctrl+K</code> untuk demo memori multi-turn + kartu aksi 1-klik + blokir prompt kode Python.</li>
+  <li><b>2:05&ndash;2:45 (RBAC Staf Dapur):</b> Masuk <i>Mode Dapur Staf</i> &rarr; ubah skala ke <i>10 Porsi</i> &rarr; coba tanya HPP di Asisten Dapur (0% bocor modal).</li>
+  <li><b>2:45&ndash;3:00 (Siap Pakai Nyata):</b> Tunjukkan sekilas tab <i>Buat Usaha Baru</i> (daftar 4 langkah + Tur 6 langkah otomatis).</li>
+</ol>
+
+<nav>
+  <a href="#s1">Landing &amp; Simulasi Awal</a>
+  <a href="#s3">Registrasi 4 Langkah &amp; Tur</a>
+  <a href="#s7">Workspace Kosong &amp; CRUD</a>
+  <a href="#s10">Owner: Dasbor, Bahan &amp; Resep</a>
+  <a href="#s14">Simulasi &amp; Taka Copilot AI</a>
+  <a href="#s19">Staf Dapur (RBAC) &amp; Mobile</a>
+</nav>
+
+<main>
+  <h2>Landing &amp; Simulasi Awal</h2>
+  <figure id="s1"><a href="screenshots/1.png"><img loading="lazy" alt="Landing Hero & Maskot 3D" src="screenshots/1.png"></a><figcaption>1 &middot; Landing Hero, Maskot 3D &amp; pratinjau dasbor riil</figcaption></figure>
+  <figure id="s2"><a href="screenshots/2.png"><img loading="lazy" alt="Mini Simulator Preset Ekstrem Lebaran" src="screenshots/2.png"></a><figcaption>2 &middot; Mini Simulator preset Ekstrem Lebaran (&minus;4,6% Rugi &rarr; Rp 26.500)</figcaption></figure>
+
+  <h2>Registrasi 4 Langkah &amp; Tur Panduan</h2>
+  <figure id="s3"><a href="screenshots/3.png"><img loading="lazy" alt="Validasi Ketat Email & Kata Sandi" src="screenshots/3.png"></a><figcaption>3 &middot; Validasi ketat email &amp; checklist syarat kata sandi live</figcaption></figure>
+  <figure id="s4"><a href="screenshots/4.png"><img loading="lazy" alt="Wawancara 3 dari 3 Buat Akun Staf" src="screenshots/4.png"></a><figcaption>4 &middot; Wawancara 3/3 &mdash; sekalian buat akun Staf Dapur</figcaption></figure>
+  <figure id="s5"><a href="screenshots/5.png"><img loading="lazy" alt="Tur Panduan Langkah 2 Sorotan Sidebar" src="screenshots/5.png"></a><figcaption>5 &middot; Tur Panduan Langkah 2 &mdash; sorotan Sidebar kiri &amp; opsi Lewati Tur</figcaption></figure>
+  <figure id="s6"><a href="screenshots/6.png"><img loading="lazy" alt="Tur Panduan Langkah 6 Auto-Scroll" src="screenshots/6.png"></a><figcaption>6 &middot; Tur Panduan Langkah 6 &mdash; auto-scroll ke tabel &amp; kartu kanan atas</figcaption></figure>
+
+  <h2>Ruang Usaha Kosong &amp; Audit CRUD</h2>
+  <figure id="s7"><a href="screenshots/7.png"><img loading="lazy" alt="Dasbor Usaha Baru Kosong" src="screenshots/7.png"></a><figcaption>7 &middot; Dasbor usaha baru kosong dengan panduan 3 Langkah Simpel</figcaption></figure>
+  <figure id="s8"><a href="screenshots/8.png"><img loading="lazy" alt="Riwayat Harga Bahan Baru" src="screenshots/8.png"></a><figcaption>8 &middot; Riwayat Harga otomatis mencatat bahan baru secara atomik</figcaption></figure>
+  <figure id="s9"><a href="screenshots/9.png"><img loading="lazy" alt="Modal Kelola Tim Dapur" src="screenshots/9.png"></a><figcaption>9 &middot; Modal Kelola Tim Dapur menampilkan akun staf baru</figcaption></figure>
+
+  <h2>Pemilik (Owner): Dasbor, Bahan &amp; Resep</h2>
+  <figure id="s10"><a href="screenshots/10.png"><img loading="lazy" alt="Dasbor Utama Demo Pemilik" src="screenshots/10.png"></a><figcaption>10 &middot; Dasbor Utama Demo Pemilik (29,35% margin, 733 porsi BEP)</figcaption></figure>
+  <figure id="s11"><a href="screenshots/11.png"><img loading="lazy" alt="Daftar Bahan Baku" src="screenshots/11.png"></a><figcaption>11 &middot; Daftar Bahan Baku &amp; konversi biaya efektif AP &rarr; EP</figcaption></figure>
+  <figure id="s12"><a href="screenshots/12.png"><img loading="lazy" alt="Katalog Resep & Takaran" src="screenshots/12.png"></a><figcaption>12 &middot; Katalog Resep &amp; Takaran Menu aktif</figcaption></figure>
+  <figure id="s13"><a href="screenshots/13.png"><img loading="lazy" alt="Detail Resep Nasi Ayam Geprek" src="screenshots/13.png"></a><figcaption>13 &middot; Detail Resep Ayam Geprek (HPP Rp 13.565, susut +Rp 1.785)</figcaption></figure>
+
+  <h2>Simulasi Shock &amp; Taka Copilot AI</h2>
+  <figure id="s14"><a href="screenshots/14.png"><img loading="lazy" alt="Simulator Preset Ayam & Cabai" src="screenshots/14.png"></a><figcaption>14 &middot; Simulator lonjakan Ayam +25% &amp; Cabai +80% (margin turun 19,08%)</figcaption></figure>
+  <figure id="s15"><a href="screenshots/15.png"><img loading="lazy" alt="Drawer Rekomendasi Opsi A dan Opsi B" src="screenshots/15.png"></a><figcaption>15 &middot; Rekomendasi aksi Opsi A (Bulat Rp500) &amp; Opsi B (efisiensi gramasi)</figcaption></figure>
+  <figure id="s16"><a href="screenshots/16.png"><img loading="lazy" alt="Taka Copilot Live Multi-Turn & Groq Failover" src="screenshots/16.png"></a><figcaption>16 &middot; Taka Copilot multi-turn (Groq failover) &amp; kartu konfirmasi 1-klik</figcaption></figure>
+  <figure id="s17"><a href="screenshots/17.png"><img loading="lazy" alt="Guardrail Anti-Abuse Blokir Kode Python" src="screenshots/17.png"></a><figcaption>17 &middot; Guardrail anti-abuse menolak permintaan kode Python di 0ms</figcaption></figure>
+  <figure id="s18"><a href="screenshots/18.png"><img loading="lazy" alt="Panduan, Rumus & Arsitektur" src="screenshots/18.png"></a><figcaption>18 &middot; Panduan, transparansi rumus AP &rarr; EP &amp; arsitektur sistem</figcaption></figure>
+
+  <h2>Staf Dapur (RBAC 403) &amp; Mobile</h2>
+  <figure id="s19"><a href="screenshots/19.png"><img loading="lazy" alt="Mode Dapur Staf Skala 10 Porsi" src="screenshots/19.png"></a><figcaption>19 &middot; Mode Dapur Staf &mdash; skala 10 Porsi (0% HPP, 4/4 API Owner 403)</figcaption></figure>
+  <figure id="s20"><a href="screenshots/20.png"><img loading="lazy" alt="Asisten Dapur Blokir Pertanyaan HPP" src="screenshots/20.png"></a><figcaption>20 &middot; Asisten Dapur menolak permintaan HPP &amp; margin (0% Modal)</figcaption></figure>
+  <figure id="s21"><a href="screenshots/21.png"><img loading="lazy" alt="Tampilan Mobile Live Dashboard" src="screenshots/21.png"></a><figcaption>21 &middot; Tampilan Mobile 390&times;844 live di Vercel (0px overflow)</figcaption></figure>
+</main>
+</body>
+</html>
