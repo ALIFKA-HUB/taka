@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, useReducedMotion } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import {
   Activity,
   ArrowRight,
@@ -89,7 +89,7 @@ const FAQ_ITEMS: FaqItem[] = [
     id: 'recommendation',
     question: 'Bagaimana Taka menghitung Opsi A (Ceiling Rp500) dan Opsi B (Gramasi)?',
     answer:
-      'Opsi A mencari harga jual ideal untuk memulihkan target margin (misal 30%) lalu membulatkannya ke atas ke kelipatan Rp 500 terdekat agar tetap natural di daftar menu. Opsi B menghitung pengurangan gramasi bahan paling dominan dengan batas kualitas kuliner maksimal 20% agar porsi tidak mengecewakan pelanggan.',
+      'Opsi A mencari harga jual ideal untuk memulihkan target margin (misal 30%) lalu membulatkannya ke atas ke kelipatan Rp 500 terdekat agar tetap natural di daftar menu. Opsi B menghitung pengurangan gramasi bahan paling dominan dengan batas kualitas kuliner maksimal 40% agar porsi tidak mengecewakan pelanggan.',
     keywords: 'opsi a ceiling 500 opsi b gramasi harga jual simulasi',
   },
   {
@@ -127,11 +127,8 @@ function MaskedWordLine({
       )}
     >
       {words.map((item, idx) => (
-        <span
-          key={`${item.text}-${idx}`}
-          className="inline-block overflow-hidden align-bottom pb-[0.06em]"
-        >
-          <motion.span
+        <span key={item.text} className="inline-block overflow-hidden align-bottom pb-[0.06em]">
+          <m.span
             initial={reduced ? false : { y: '108%', opacity: 0 }}
             animate={{ y: '0%', opacity: 1 }}
             transition={{
@@ -142,7 +139,7 @@ function MaskedWordLine({
             className={cn('inline-block', item.gradient && 'lp-grad-text')}
           >
             {item.text}
-          </motion.span>
+          </m.span>
         </span>
       ))}
     </span>
@@ -299,7 +296,7 @@ export function LandingPage() {
               {/* Left 7 Cols: Editorial Copy & Dual Pill CTAs */}
               <div className="lg:col-span-7 text-center lg:text-left">
                 {/* Announcement Pill */}
-                <motion.a
+                <m.a
                   href="#simulasi"
                   initial={prefersReduced ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -311,7 +308,7 @@ export function LandingPage() {
                   </span>
                   <span>Taka Copilot AI &amp; Maskot 3D interaktif kini aktif</span>
                   <ArrowUpRight className="h-3.5 w-3.5 text-[#08a35b]" />
-                </motion.a>
+                </m.a>
 
                 {/* Masked Word-by-Word 800 Display Headline (2 crisp balanced lines) */}
                 <h1 className="mt-6 text-[36px] sm:text-[50px] lg:text-[48px] xl:text-[56px] font-extrabold leading-[1.05] tracking-[-0.044em] text-[var(--lp-fg)]">
@@ -334,18 +331,18 @@ export function LandingPage() {
                 </h1>
 
                 {/* Subheadline */}
-                <motion.p
+                <m.p
                   initial={prefersReduced ? false : { opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.45, delay: 0.22, ease: EASE_OUT }}
                   className="mx-auto lg:mx-0 mt-5 max-w-[52ch] text-[15.5px] sm:text-[17px] leading-[1.6] text-[var(--lp-fg-soft)]"
                 >
-                  Hitung susut masak AP → EP secara eksak, uji lonjakan harga bahan baku 60fps, dan
-                  pisahkan rahasia modal dari takaran dapur lewat RBAC.
-                </motion.p>
+                  Hitung susut masak dari berat mentah ke siap saji secara eksak, uji lonjakan harga
+                  bahan baku seketika, dan pisahkan rahasia modal dari takaran staf dapur.
+                </m.p>
 
                 {/* Dual Signature Pill CTAs with Rotating Arrow Bubbles */}
-                <motion.div
+                <m.div
                   initial={prefersReduced ? false : { opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.45, delay: 0.3, ease: EASE_OUT }}
@@ -360,7 +357,7 @@ export function LandingPage() {
                     {demoRoleLoading === 'OWNER' ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : null}
-                    <span>Coba Demo Owner (1 Klik)</span>
+                    <span>Coba Demo Pemilik (1 Klik)</span>
                     <span className="lp-pill-bubble bg-white/22 text-white">
                       <ArrowUpRight className="h-4 w-4" strokeWidth={2.2} />
                     </span>
@@ -377,7 +374,7 @@ export function LandingPage() {
                     ) : (
                       <ChefHat className="h-4 w-4 text-[#08a35b]" />
                     )}
-                    <span>Mode Dapur Staff</span>
+                    <span>Mode Dapur Staf</span>
                     <span className="lp-pill-bubble bg-[var(--lp-mint-soft)] text-[#08a35b] dark:text-[#7bd93a]">
                       <ArrowUpRight className="h-4 w-4" strokeWidth={2.2} />
                     </span>
@@ -390,10 +387,10 @@ export function LandingPage() {
                     <span>Buat Usaha Baru</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
-                </motion.div>
+                </m.div>
 
                 {/* Verified Stack Proof Line */}
-                <motion.div
+                <m.div
                   initial={prefersReduced ? false : { opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.45, delay: 0.38, ease: EASE_OUT }}
@@ -411,11 +408,11 @@ export function LandingPage() {
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#08a35b]" />
                     RBAC 0% Bocor HPP
                   </span>
-                </motion.div>
+                </m.div>
               </div>
 
               {/* Right 5 Cols: Pure Frameless 3D Taka Mascot Spotlight */}
-              <motion.div
+              <m.div
                 initial={prefersReduced ? false : { opacity: 0, scale: 0.94, y: 12 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 transition={{ duration: 0.55, delay: 0.14, ease: EASE_OUT }}
@@ -437,7 +434,7 @@ export function LandingPage() {
                   trackWindowPointer
                   label="Maskot 3D Taka interaktif. Klik untuk melihat trik animasi atau geser untuk memutar."
                 />
-              </motion.div>
+              </m.div>
             </div>
 
             {/* Floating Interactive Hero Product Window (Astra 6.3) */}
@@ -457,11 +454,7 @@ export function LandingPage() {
         <CapabilityBentoSection />
 
         {/* BAND 4: Live Interactive Mini Price-Shock Workbench */}
-        <motion.section
-          id="simulasi"
-          {...revealMotion}
-          className="bg-[var(--lp-muted)] py-20 sm:py-28"
-        >
+        <m.section id="simulasi" {...revealMotion} className="bg-[var(--lp-muted)] py-20 sm:py-28">
           <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
             <div className="mx-auto max-w-[680px] text-center mb-12">
               <span className="inline-flex items-center gap-2 rounded-full bg-[var(--lp-bg)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--lp-fg)] shadow-[var(--lp-shadow-pill)]">
@@ -482,10 +475,10 @@ export function LandingPage() {
               demoLoading={demoRoleLoading === 'OWNER'}
             />
           </div>
-        </motion.section>
+        </m.section>
 
         {/* BAND 5: Luminous Emerald Dot-Grid Spotlight Band (4-Step Workflow + Pine Telemetry) */}
-        <motion.section
+        <m.section
           id="tahapan"
           {...revealMotion}
           className="relative overflow-hidden lp-dot-grid-emerald py-20 sm:py-28 text-white"
@@ -573,13 +566,13 @@ export function LandingPage() {
               </button>
             </div>
           </div>
-        </motion.section>
+        </m.section>
 
         {/* BAND 6: Architecture & Security Stack Hub (Astra 6.3) */}
         <ArchitectureHubSection />
 
         {/* BAND 7: Searchable Expandable FAQ with 3px Lime Accent Bar */}
-        <motion.section id="faq" {...revealMotion} className="bg-[var(--lp-muted)] py-20 sm:py-28">
+        <m.section id="faq" {...revealMotion} className="bg-[var(--lp-muted)] py-20 sm:py-28">
           <div className="mx-auto max-w-[820px] px-5 sm:px-8">
             <div className="text-center">
               <span className="inline-flex items-center gap-2 rounded-full bg-[var(--lp-bg)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--lp-fg)] shadow-[var(--lp-shadow-pill)]">
@@ -661,10 +654,10 @@ export function LandingPage() {
               )}
             </div>
           </div>
-        </motion.section>
+        </m.section>
 
         {/* BAND 8A: Closing Emerald Dot-Grid CTA Banner + Dark Pine Mobile Notification Stage */}
-        <motion.section {...revealMotion} className="bg-[var(--lp-bg)] py-20 sm:py-24">
+        <m.section {...revealMotion} className="bg-[var(--lp-bg)] py-20 sm:py-24">
           <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
             <div className="relative overflow-hidden rounded-[28px] lp-dot-grid-emerald px-6 sm:px-10 md:px-14 pt-12 sm:pt-14 pb-0 text-white shadow-[0_30px_60px_-30px_rgb(8_163_91/0.55)]">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
@@ -779,7 +772,7 @@ export function LandingPage() {
               </div>
             </div>
           </div>
-        </motion.section>
+        </m.section>
       </main>
 
       {/* BAND 8B: Crisp Four-Column Editorial Footer */}

@@ -1,6 +1,15 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  lazy,
+  Suspense,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -17,8 +26,13 @@ import { fetchIngredients } from '@/features/ingredients/api/ingredients-api';
 import { askTakaCopilot } from '@/features/copilot/api/copilot-api';
 import { patchRecipeSellingPrice } from '@/features/recipes/api/recipes-api';
 import { fetchIngredientSensitivity } from '@/features/simulator/api/simulator-api';
-import { ShockImpactChart } from '@/features/simulator/components/shock-impact-chart';
 import { usePriceShock } from '@/features/simulator/hooks/use-price-shock';
+
+const ShockImpactChart = lazy(() =>
+  import('@/features/simulator/components/shock-impact-chart').then(mod => ({
+    default: mod.ShockImpactChart,
+  }))
+);
 import { ApiError } from '@/lib/api-client';
 import { formatDeltaPP, formatIDR, formatInt, formatPct, formatSignedIDR } from '@/lib/format';
 import type { CopilotResponse, Ingredient, SensitivityItem, SimulatedRecipe } from '@/types/api';
@@ -189,7 +203,7 @@ export function SimulatorPage() {
   const recipes = deferredData?.recipes ?? [];
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -418,7 +432,7 @@ export function SimulatorPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Card variant="hero" className="p-5 flex flex-col justify-between">
                 <p className="relative z-10 text-[14px] font-medium text-[#f1f8f3]">
-                  Margin Katalog
+                  Rata-rata Untung
                 </p>
                 <div className="relative z-10 my-2.5 flex items-baseline gap-2 num-tabular">
                   <span className="text-[14px] text-[#b9e6cb]/75 line-through">
@@ -436,7 +450,7 @@ export function SimulatorPage() {
 
               <Card className="p-5 flex flex-col justify-between">
                 <p className="text-[14px] font-medium text-[var(--muted-foreground)]">
-                  BEP Katalog / Bulan
+                  Target Balik Modal / Bln
                 </p>
                 <div className="my-2.5 flex items-baseline gap-2 num-tabular">
                   <span className="text-[14px] text-[var(--fy-faint)]">
@@ -496,7 +510,9 @@ export function SimulatorPage() {
               {isInitialLoading ? (
                 <Skeleton className="h-[270px] w-full" />
               ) : (
-                <ShockImpactChart recipes={recipes} />
+                <Suspense fallback={<Skeleton className="h-[270px] w-full" />}>
+                  <ShockImpactChart recipes={recipes} />
+                </Suspense>
               )}
             </CardContent>
           </Card>
@@ -553,6 +569,11 @@ export function SimulatorPage() {
                                 </>
                               )}
                               <MarginStatusBadge status={rec.sim_status} compact />
+                              {rec.sim_status === 'SEHAT' && rec.recommendations.needs_action && (
+                                <span className="inline-flex items-center rounded-[6px] bg-[var(--fy-amber-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--fy-amber)] shadow-[inset_0_0_0_1px_currentColor]">
+                                  Di bawah target {formatPct(rec.target_margin_pct)}
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -651,7 +672,7 @@ export function SimulatorPage() {
                             </span>
                           )}
                           <Link to={`/recipes/${rec.recipe_id}`}>
-                            <Button variant="chip">BOM</Button>
+                            <Button variant="chip">Resep</Button>
                           </Link>
                         </div>
                       </div>
@@ -692,7 +713,7 @@ export function SimulatorPage() {
         onClose={() => setSelectedRecipe(null)}
         variant="sheet"
         title={selectedRecipe ? `Rekomendasi Aksi: ${selectedRecipe.recipe_name}` : ''}
-        description="Solusi deterministik untuk mengembalikan margin kotor ke target usaha."
+        description="Saran otomatis untuk mengembalikan keuntungan menu ke target sehat."
       >
         {selectedRecipe && (
           <div className="space-y-5">
@@ -724,7 +745,7 @@ export function SimulatorPage() {
                   <span className="rounded-[6px] px-2.5 py-0.5 text-[11px] font-medium text-[#b9e6cb] shadow-[inset_0_0_0_1px_rgb(185_230_203/0.5)]">
                     Opsi A · Disarankan
                   </span>
-                  <span className="text-[12px] text-[#b9e6cb]">Ceiling Rp500</span>
+                  <span className="text-[12px] text-[#b9e6cb]">Bulat Rp500</span>
                 </div>
                 <h3 className="relative z-10 text-[18px] font-semibold tracking-[-0.02em] text-[#f1f8f3]">
                   Naikkan Harga Jual ke{' '}
@@ -837,7 +858,7 @@ export function SimulatorPage() {
                     onClick={() => setSelectedRecipe(null)}
                   >
                     <Button variant="outline" size="sm" className="w-full">
-                      Buka BOM Builder Resep Ini
+                      Buka Editor Resep Ini
                     </Button>
                   </Link>
                 </div>
@@ -894,8 +915,8 @@ export function SimulatorPage() {
                 <div className="space-y-2 text-[12.5px] text-[var(--muted-foreground)] leading-relaxed border-t border-[var(--border)] pt-2.5">
                   <p className="font-medium text-[var(--foreground)]">{copilotAdvice.answer}</p>
                   <ul className="space-y-1">
-                    {copilotAdvice.bullets.map((b, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
+                    {copilotAdvice.bullets.map(b => (
+                      <li key={b} className="flex items-start gap-2">
                         <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#1d7347] dark:bg-[#7daa8d] shrink-0" />
                         <span>{b}</span>
                       </li>
@@ -907,6 +928,6 @@ export function SimulatorPage() {
           </div>
         )}
       </ModalOverlay>
-    </motion.div>
+    </m.div>
   );
 }

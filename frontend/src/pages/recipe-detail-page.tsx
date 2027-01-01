@@ -3,29 +3,19 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { motion } from 'motion/react';
-import {
-  Activity,
-  AlertCircle,
-  AlertTriangle,
-  ArrowLeft,
-  Loader2,
-  Plus,
-  Save,
-  Trash2,
-} from 'lucide-react';
+import { m } from 'motion/react';
+import { Activity, AlertCircle, AlertTriangle, ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { fetchIngredients } from '@/features/ingredients/api/ingredients-api';
 import { createRecipe, fetchRecipeDetail, updateRecipe } from '@/features/recipes/api/recipes-api';
+import { RecipeCostSummary } from '@/features/recipes/components/recipe-cost-summary';
 import { ApiError } from '@/lib/api-client';
-import { formatIDR, formatInt, formatPct, formatUnitCost } from '@/lib/format';
+import { formatIDR, formatPct, formatUnitCost } from '@/lib/format';
 import type { Ingredient, MarginStatus } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Select, Skeleton } from '@/components/ui/input';
-import { MarginStatusBadge } from '@/components/ui/margin-status-badge';
-import { SegmentedMeter } from '@/components/ui/segmented-meter';
 
 const bomLineSchema = z.object({
   ingredient_id: z.coerce.number().int().positive('Pilih bahan baku terlebih dahulu.'),
@@ -75,6 +65,84 @@ function classifyStatus(marginPct: number): MarginStatus {
   return 'SEHAT';
 }
 
+function buildDraftDefaults(searchParams: URLSearchParams, firstIngId: number): RecipeFormInput {
+  const draftPrice = Number(searchParams.get('price')) || 20000;
+  const draftPackaging =
+    searchParams.get('packaging') !== null ? Number(searchParams.get('packaging')) : 1200;
+  const draftOverhead =
+    searchParams.get('overhead') !== null ? Number(searchParams.get('overhead')) : 1000;
+  const draftTarget = Number(searchParams.get('target')) || 30;
+  return {
+    name: searchParams.get('name') ?? '',
+    category: searchParams.get('category') || 'Makanan',
+    selling_price_idr: draftPrice > 0 ? draftPrice : 20000,
+    packaging_cost_idr:
+      Number.isFinite(draftPackaging) && draftPackaging >= 0 ? draftPackaging : 1200,
+    overhead_cost_idr: Number.isFinite(draftOverhead) && draftOverhead >= 0 ? draftOverhead : 1000,
+    target_margin_pct: draftTarget >= 1 && draftTarget <= 90 ? draftTarget : 30,
+    kitchen_notes: '',
+    items: [{ ingredient_id: firstIngId, usage_qty: 100, prep_note: '' }],
+  };
+}
+
+function computeRecipeLiveCalc(
+  watchedValues: RecipeFormInput,
+  ingredientMap: Map<number, Ingredient>,
+  fixedCost: number
+) {
+  const items = watchedValues.items ?? [];
+  let apExact = 0;
+  let epExact = 0;
+
+  const linePreviews = items.map(it => {
+    const ing = ingredientMap.get(Number(it.ingredient_id));
+    const qty = Number(it.usage_qty) || 0;
+    if (!ing || qty <= 0) {
+      return { ing: null, lineAP: 0, lineEP: 0, penalty: 0 };
+    }
+    const lineAP = qty * ing.ap_unit_cost_idr;
+    const lineEP = qty * ing.effective_unit_cost_idr;
+    apExact += lineAP;
+    epExact += lineEP;
+    return {
+      ing,
+      lineAP: Math.round(lineAP),
+      lineEP: Math.round(lineEP),
+      penalty: Math.round(lineEP) - Math.round(lineAP),
+    };
+  });
+
+  const ingAPIDR = Math.round(apExact);
+  const ingEPIDR = Math.round(epExact);
+  const packaging = Math.max(0, Number(watchedValues.packaging_cost_idr) || 0);
+  const overhead = Math.max(0, Number(watchedValues.overhead_cost_idr) || 0);
+  const selling = Math.max(0, Number(watchedValues.selling_price_idr) || 0);
+  const targetPct = Math.min(90, Math.max(1, Number(watchedValues.target_margin_pct) || 30));
+
+  const hppTotal = ingEPIDR + packaging + overhead;
+  const marginIDR = selling - hppTotal;
+  const marginPct = selling > 0 ? Math.round((marginIDR / selling) * 10000) / 100 : 0;
+  const rawIdeal = hppTotal / (1 - targetPct / 100);
+
+  return {
+    linePreviews,
+    ingAPIDR,
+    ingEPIDR,
+    yieldPenaltyIDR: ingEPIDR - ingAPIDR,
+    packaging,
+    overhead,
+    selling,
+    targetPct,
+    hppTotal,
+    marginIDR,
+    marginPct,
+    status: classifyStatus(marginPct),
+    bep: marginIDR > 0 ? Math.ceil(fixedCost / marginIDR) : null,
+    idealPrice: Math.ceil(rawIdeal / 500) * 500,
+    hppBarPct: selling > 0 ? Math.min(100, Math.max(0, (hppTotal / selling) * 100)) : 100,
+  };
+}
+
 export function RecipeDetailPage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
@@ -108,10 +176,7 @@ export function RecipeDetailPage() {
     },
   });
 
-  const { fields, append, remove } = useFieldArray({
-    control,
-    name: 'items',
-  });
+  const { fields, append, remove } = useFieldArray({ control, name: 'items' });
 
   useEffect(() => {
     let mounted = true;
@@ -143,29 +208,11 @@ export function RecipeDetailPage() {
                 : [{ ingredient_id: ings[0]?.id ?? 0, usage_qty: 100, prep_note: '' }],
           });
         } else {
-          const draftName = searchParams.get('name') ?? '';
-          const draftCategory = searchParams.get('category') || 'Makanan';
-          const draftPrice = Number(searchParams.get('price')) || 20000;
-          const draftPackaging =
-            searchParams.get('packaging') !== null ? Number(searchParams.get('packaging')) : 1200;
-          const draftOverhead =
-            searchParams.get('overhead') !== null ? Number(searchParams.get('overhead')) : 1000;
-          const draftTarget = Number(searchParams.get('target')) || 30;
-          reset({
-            name: draftName,
-            category: draftCategory,
-            selling_price_idr: draftPrice > 0 ? draftPrice : 20000,
-            packaging_cost_idr:
-              Number.isFinite(draftPackaging) && draftPackaging >= 0 ? draftPackaging : 1200,
-            overhead_cost_idr:
-              Number.isFinite(draftOverhead) && draftOverhead >= 0 ? draftOverhead : 1000,
-            target_margin_pct: draftTarget >= 1 && draftTarget <= 90 ? draftTarget : 30,
-            kitchen_notes: '',
-            items: [{ ingredient_id: ings[0]?.id ?? 0, usage_qty: 100, prep_note: '' }],
-          });
-          if (draftName) {
+          const defaults = buildDraftDefaults(searchParams, ings[0]?.id ?? 0);
+          reset(defaults);
+          if (defaults.name) {
             toast.info(
-              `Draft "${draftName}" dari Taka Copilot siap! Tinggal pilih bahan baku & takarannya.`
+              `Draft "${defaults.name}" dari Taka Copilot siap! Tinggal pilih bahan baku & takarannya.`
             );
           }
         }
@@ -184,67 +231,11 @@ export function RecipeDetailPage() {
 
   const ingredientMap = useMemo(() => new Map(ingredients.map(i => [i.id, i])), [ingredients]);
   const watchedValues = watch();
-
-  const liveCalc = useMemo(() => {
-    const items = watchedValues.items ?? [];
-    let apExact = 0;
-    let epExact = 0;
-
-    const linePreviews = items.map(it => {
-      const ing = ingredientMap.get(Number(it.ingredient_id));
-      const qty = Number(it.usage_qty) || 0;
-      if (!ing || qty <= 0) {
-        return { ing: null, lineAP: 0, lineEP: 0, penalty: 0 };
-      }
-      const lineAP = qty * ing.ap_unit_cost_idr;
-      const lineEP = qty * ing.effective_unit_cost_idr;
-      apExact += lineAP;
-      epExact += lineEP;
-      return {
-        ing,
-        lineAP: Math.round(lineAP),
-        lineEP: Math.round(lineEP),
-        penalty: Math.round(lineEP) - Math.round(lineAP),
-      };
-    });
-
-    const ingAPIDR = Math.round(apExact);
-    const ingEPIDR = Math.round(epExact);
-    const yieldPenaltyIDR = ingEPIDR - ingAPIDR;
-    const packaging = Math.max(0, Number(watchedValues.packaging_cost_idr) || 0);
-    const overhead = Math.max(0, Number(watchedValues.overhead_cost_idr) || 0);
-    const selling = Math.max(0, Number(watchedValues.selling_price_idr) || 0);
-    const targetPct = Math.min(90, Math.max(1, Number(watchedValues.target_margin_pct) || 30));
-
-    const hppTotal = ingEPIDR + packaging + overhead;
-    const marginIDR = selling - hppTotal;
-    const marginPct = selling > 0 ? Math.round((marginIDR / selling) * 10000) / 100 : 0;
-    const status = classifyStatus(marginPct);
-    const fixedCost = workspace?.monthly_fixed_cost_idr ?? 0;
-    const bep = marginIDR > 0 ? Math.ceil(fixedCost / marginIDR) : null;
-
-    const rawIdeal = hppTotal / (1 - targetPct / 100);
-    const idealPrice = Math.ceil(rawIdeal / 500) * 500;
-    const hppBarPct = selling > 0 ? Math.min(100, Math.max(0, (hppTotal / selling) * 100)) : 100;
-
-    return {
-      linePreviews,
-      ingAPIDR,
-      ingEPIDR,
-      yieldPenaltyIDR,
-      packaging,
-      overhead,
-      selling,
-      targetPct,
-      hppTotal,
-      marginIDR,
-      marginPct,
-      status,
-      bep,
-      idealPrice,
-      hppBarPct,
-    };
-  }, [watchedValues, ingredientMap, workspace?.monthly_fixed_cost_idr]);
+  const liveCalc = useMemo(
+    () =>
+      computeRecipeLiveCalc(watchedValues, ingredientMap, workspace?.monthly_fixed_cost_idr ?? 0),
+    [watchedValues, ingredientMap, workspace?.monthly_fixed_cost_idr]
+  );
 
   const onSubmit = async (values: RecipeFormValues) => {
     try {
@@ -293,7 +284,7 @@ export function RecipeDetailPage() {
   }
 
   return (
-    <motion.form
+    <m.form
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -301,7 +292,6 @@ export function RecipeDetailPage() {
       className="space-y-5"
       noValidate
     >
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link to="/recipes">
@@ -328,7 +318,6 @@ export function RecipeDetailPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left Column: Metadata + Dynamic BOM Table */}
         <div className="lg:col-span-8 space-y-4">
           <Card>
             <CardHeader>
@@ -341,10 +330,17 @@ export function RecipeDetailPage() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5">
+                  <label
+                    htmlFor="recipe-name"
+                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+                  >
                     Nama Menu
                   </label>
-                  <Input placeholder="Contoh: Rice Bowl Ayam Teriyaki" {...register('name')} />
+                  <Input
+                    id="recipe-name"
+                    placeholder="Contoh: Rice Bowl Ayam Teriyaki"
+                    {...register('name')}
+                  />
                   {errors.name && (
                     <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-[var(--fy-rose)]">
                       <AlertCircle className="h-3.5 w-3.5" />
@@ -354,10 +350,13 @@ export function RecipeDetailPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5">
+                  <label
+                    htmlFor="recipe-category"
+                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+                  >
                     Kategori
                   </label>
-                  <Select {...register('category')}>
+                  <Select id="recipe-category" {...register('category')}>
                     <option value="Makanan">Makanan</option>
                     <option value="Minuman">Minuman</option>
                     <option value="Promo">Promo</option>
@@ -367,10 +366,14 @@ export function RecipeDetailPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5">
+                  <label
+                    htmlFor="recipe-price"
+                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+                  >
                     Harga Jual (Rp)
                   </label>
                   <Input
+                    id="recipe-price"
                     type="number"
                     min={500}
                     step={500}
@@ -386,10 +389,14 @@ export function RecipeDetailPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5">
+                  <label
+                    htmlFor="recipe-target"
+                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+                  >
                     Target Margin Kotor (%)
                   </label>
                   <Input
+                    id="recipe-target"
                     type="number"
                     min={1}
                     max={90}
@@ -406,10 +413,14 @@ export function RecipeDetailPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5">
+                  <label
+                    htmlFor="recipe-packaging"
+                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+                  >
                     Biaya Kemasan / Porsi (Rp)
                   </label>
                   <Input
+                    id="recipe-packaging"
                     type="number"
                     min={0}
                     step={100}
@@ -419,10 +430,14 @@ export function RecipeDetailPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5">
+                  <label
+                    htmlFor="recipe-overhead"
+                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+                  >
                     Alokasi Overhead / Porsi (Rp)
                   </label>
                   <Input
+                    id="recipe-overhead"
                     type="number"
                     min={0}
                     step={100}
@@ -449,10 +464,14 @@ export function RecipeDetailPage() {
               )}
 
               <div>
-                <label className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5">
+                <label
+                  htmlFor="recipe-notes"
+                  className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+                >
                   Catatan / SOP Dapur (Tampil di Akun STAFF)
                 </label>
                 <Input
+                  id="recipe-notes"
                   placeholder="Contoh: Goreng ayam suhu 170°C hingga keemasan, sajikan dengan sambal segar."
                   {...register('kitchen_notes')}
                 />
@@ -463,19 +482,15 @@ export function RecipeDetailPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <div>
-                <CardTitle>Komposisi Bahan Baku (Bill of Materials)</CardTitle>
+                <CardTitle>Komposisi Bahan Baku (Takaran per Porsi)</CardTitle>
                 <CardDescription>
-                  Biaya per baris dihitung dari Harga Efektif (EP = AP / Yield%).
+                  Biaya per bahan otomatis dihitung dari harga efektif setelah susut masak.
                 </CardDescription>
               </div>
               <Button
                 variant="chip"
                 onClick={() =>
-                  append({
-                    ingredient_id: ingredients[0]?.id ?? 0,
-                    usage_qty: 50,
-                    prep_note: '',
-                  })
+                  append({ ingredient_id: ingredients[0]?.id ?? 0, usage_qty: 50, prep_note: '' })
                 }
               >
                 <Plus className="h-4 w-4" />
@@ -500,6 +515,8 @@ export function RecipeDetailPage() {
                 {fields.map((field, index) => {
                   const preview = liveCalc.linePreviews[index];
                   const ing = preview?.ing;
+                  const ingInputId = `bom-ing-${field.id}`;
+                  const qtyInputId = `bom-qty-${field.id}`;
 
                   return (
                     <div
@@ -507,18 +524,22 @@ export function RecipeDetailPage() {
                       className="rounded-[16px] bg-[var(--muted)] p-4 space-y-2.5"
                     >
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
-                        <div className="sm:col-span-5">
-                          <label className="block text-[12px] font-medium text-[var(--muted-foreground)] mb-1">
+                        <div className="sm:col-span-6">
+                          <label
+                            htmlFor={ingInputId}
+                            className="block text-[12px] font-medium text-[var(--muted-foreground)] mb-1"
+                          >
                             Bahan Baku
                           </label>
                           <Select
+                            id={ingInputId}
                             className="bg-[var(--card)]"
                             {...register(`items.${index}.ingredient_id`)}
                           >
                             <option value={0}>Pilih bahan</option>
                             {ingredients.map(opt => (
                               <option key={opt.id} value={opt.id}>
-                                {opt.name} ({opt.base_unit}, yield {opt.yield_pct}%)
+                                {opt.name} ({opt.base_unit} · yield {opt.yield_pct}%)
                               </option>
                             ))}
                           </Select>
@@ -529,11 +550,15 @@ export function RecipeDetailPage() {
                           )}
                         </div>
 
-                        <div className="sm:col-span-3">
-                          <label className="block text-[12px] font-medium text-[var(--muted-foreground)] mb-1">
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor={qtyInputId}
+                            className="block text-[12px] font-medium text-[var(--muted-foreground)] mb-1"
+                          >
                             Takaran ({ing?.base_unit ?? 'unit'})
                           </label>
                           <Input
+                            id={qtyInputId}
                             type="number"
                             step="any"
                             min={0.1}
@@ -561,7 +586,7 @@ export function RecipeDetailPage() {
                           )}
                           {(preview?.penalty ?? 0) > 0 && (
                             <div className="text-[11.5px] font-medium text-[var(--fy-amber)]">
-                              +{formatIDR(preview.penalty)} yield loss
+                              +{formatIDR(preview.penalty)} susut masak
                             </div>
                           )}
                         </div>
@@ -580,6 +605,7 @@ export function RecipeDetailPage() {
                       </div>
 
                       <Input
+                        aria-label="Catatan persiapan dapur bahan"
                         placeholder="Catatan prep dapur opsional (mis: potong dadu, marinasi 15 menit)"
                         className="h-9 text-[12.5px] bg-[var(--card)]"
                         {...register(`items.${index}.prep_note`)}
@@ -592,132 +618,14 @@ export function RecipeDetailPage() {
           </Card>
         </div>
 
-        {/* Right Sticky Panel: Live HPP Receipt */}
-        <Card className="lg:col-span-4 lg:sticky lg:top-[88px]">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle>Ringkasan HPP Riil</CardTitle>
-              <MarginStatusBadge status={liveCalc.status} />
-            </div>
-            <CardDescription>Pratinjau langsung pasca normalisasi yield loss.</CardDescription>
-          </CardHeader>
-
-          <CardContent className="space-y-4 text-[13.5px] num-tabular">
-            {/* Concentric-ring dark swirl readout banner (from Application piece) */}
-            <div className="fy-swirl !rounded-[16px] p-4 space-y-2.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[12px] text-[#b9d4c3]">Total HPP Riil</span>
-                <span className="text-[28px] font-semibold leading-none tracking-[-0.035em] text-[#eef6f1]">
-                  {formatIDR(liveCalc.hppTotal)}
-                </span>
-              </div>
-              <div className="flex justify-between text-[12.5px] text-[#b9d4c3] pt-2 border-t border-[#eef6f1]/15">
-                <span>Laba Kotor / Porsi</span>
-                <span className="font-semibold text-[#b9e6cb]">
-                  {formatIDR(liveCalc.marginIDR)} ({formatPct(liveCalc.marginPct)})
-                </span>
-              </div>
-              <div className="flex justify-between text-[12.5px] text-[#b9d4c3]">
-                <span>BEP Bulanan Menu Ini</span>
-                <span className="font-medium text-[#eef6f1]">
-                  {liveCalc.bep !== null ? `${formatInt(liveCalc.bep)} porsi` : '∞ (Rugi)'}
-                </span>
-              </div>
-            </div>
-
-            {/* Detailed Cost Breakdown */}
-            <div className="space-y-2 text-[13px]">
-              <div className="flex justify-between text-[var(--muted-foreground)]">
-                <span>Bahan Baku (Berat Beli AP)</span>
-                <span>{formatIDR(liveCalc.ingAPIDR)}</span>
-              </div>
-              <div className="flex justify-between text-[var(--fy-amber)] font-medium">
-                <span>+ Penalti Susut Masak</span>
-                <span>+{formatIDR(liveCalc.yieldPenaltyIDR)}</span>
-              </div>
-              <div className="flex justify-between text-[var(--foreground)] font-medium border-t border-dashed border-[var(--border)] pt-2">
-                <span>Subtotal Bahan Efektif (EP)</span>
-                <span>{formatIDR(liveCalc.ingEPIDR)}</span>
-              </div>
-              <div className="flex justify-between text-[var(--muted-foreground)]">
-                <span>Kemasan / Porsi</span>
-                <span>{formatIDR(liveCalc.packaging)}</span>
-              </div>
-              <div className="flex justify-between text-[var(--muted-foreground)]">
-                <span>Overhead / Porsi</span>
-                <span>{formatIDR(liveCalc.overhead)}</span>
-              </div>
-            </div>
-
-            {/* Pill Capacity Proportion Bar (forest gradient + hatched remaining) */}
-            <div>
-              <div className="flex justify-between text-[12px] font-medium text-[var(--muted-foreground)] mb-1.5">
-                <span>
-                  HPP{' '}
-                  <strong className="font-semibold text-[var(--foreground)]">
-                    {formatPct(liveCalc.hppBarPct)}
-                  </strong>
-                </span>
-                <span>
-                  Laba{' '}
-                  <strong className="font-semibold text-[var(--fy-accent-ink)]">
-                    {formatPct(Math.max(0, liveCalc.marginPct))}
-                  </strong>
-                </span>
-              </div>
-              <SegmentedMeter
-                segments={[
-                  {
-                    count: Math.round(liveCalc.hppBarPct),
-                    colorClass: 'bg-gradient-to-r from-[#1d7347] to-[#0d3521]',
-                    label: 'HPP',
-                  },
-                  {
-                    count: Math.max(0, Math.round(100 - liveCalc.hppBarPct)),
-                    hatched: true,
-                    label: 'Laba',
-                  },
-                ]}
-              />
-            </div>
-
-            {liveCalc.marginPct < liveCalc.targetPct && liveCalc.hppTotal > 0 && (
-              <div className="rounded-[16px] bg-[var(--fy-100)] p-3.5 text-[12.5px] space-y-2">
-                <p className="font-medium text-[var(--fy-accent-ink)]">
-                  Saran Harga Ideal (Target {formatPct(liveCalc.targetPct)}, Ceiling Rp500)
-                </p>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[18px] font-semibold text-[var(--foreground)]">
-                    {formatIDR(liveCalc.idealPrice)}
-                  </span>
-                  <Button
-                    variant="chip"
-                    onClick={() =>
-                      setValue('selling_price_idr', liveCalc.idealPrice, { shouldValidate: true })
-                    }
-                  >
-                    Pakai Harga Ini
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Menyimpan Resep...
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  Simpan Resep &amp; BOM
-                </>
-              )}
-            </Button>
-          </CardContent>
-        </Card>
+        <RecipeCostSummary
+          calc={liveCalc}
+          isSubmitting={isSubmitting}
+          onApplyIdealPrice={price =>
+            setValue('selling_price_idr', price, { shouldValidate: true })
+          }
+        />
       </div>
-    </motion.form>
+    </m.form>
   );
 }

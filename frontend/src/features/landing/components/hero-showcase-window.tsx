@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import {
   Activity,
   ArrowUpRight,
@@ -177,7 +177,7 @@ export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowc
         className="pointer-events-none absolute right-0 bottom-[6%] -z-10 h-3/5 w-2/5 rounded-full bg-[#7bd93a]/20 blur-[76px] dark:bg-[#19c46e]/10"
       />
 
-      <motion.div
+      <m.div
         initial={reduce ? false : { rotateX: 6, y: 20, opacity: 0 }}
         animate={{ rotateX: 0, y: 0, opacity: 1 }}
         transition={reduce ? { duration: 0 } : { duration: 0.65, delay: 0.14, ease: EASE }}
@@ -336,7 +336,7 @@ export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowc
                   <span className="inline-flex items-center rounded-[5px] px-1.5 text-[10px] leading-4 text-[var(--fy-amber)] bg-[var(--fy-amber-bg)] shadow-[inset_0_0_0_1px_currentColor]">
                     +Rp 1.204
                   </span>
-                  <span className="truncate">Penalti yield</span>
+                  <span className="truncate">Biaya susut masak</span>
                 </p>
               </div>
 
@@ -394,7 +394,7 @@ export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowc
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 className="text-[14px] font-semibold tracking-[-0.02em] text-[var(--foreground)]">
-                      Analitik Margin Menu
+                      Perbandingan Untung Menu
                     </h3>
                     <p className="text-[11.5px] text-[var(--muted-foreground)]">
                       Bar berarsir = di bawah ambang sehat 30%.
@@ -455,7 +455,7 @@ export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowc
                             'relative self-end w-full min-h-[30px] rounded-full overflow-hidden cursor-pointer'
                           )}
                         >
-                          <motion.span
+                          <m.span
                             layout
                             transition={{ duration: reduce ? 0 : 0.38, ease: EASE }}
                             className={cn(
@@ -595,7 +595,7 @@ export function HeroShowcaseWindow({ onLaunchOwnerDemo, demoLoading }: HeroShowc
             </div>
           </div>
         </div>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

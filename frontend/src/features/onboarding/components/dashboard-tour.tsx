@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles, X } from 'lucide-react';
 import { TakaMascot } from '@/components/brand/taka-mascot';
 import { Button } from '@/components/ui/button';
@@ -111,17 +111,44 @@ function buildSteps(workspaceName: string, ownerName: string, isEmpty: boolean):
   ];
 }
 
-/**
- * Friendly step-by-step interactive dashboard tour for newly registered workspaces
- * (and replayable anytime via the "Tur Panduan" button).
- */
-export function DashboardTour({
-  open,
+function findVisibleTarget(selector?: string): Element | null {
+  if (!selector) return null;
+  const nodes = document.querySelectorAll(selector);
+  for (const node of nodes) {
+    const r = node.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) return node;
+  }
+  return null;
+}
+
+function scrollTargetIntoView(el: Element) {
+  const isFixedOrSidebar =
+    el.getAttribute('data-tour') === 'sidebar-nav' || el.getAttribute('data-tour') === 'mobile-nav';
+  if (isFixedOrSidebar) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  const elRect = el.getBoundingClientRect();
+  const headerOffset = 104;
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const desiredTop =
+    elRect.height > window.innerHeight - headerOffset - 40
+      ? elRect.top + window.scrollY - headerOffset
+      : elRect.top +
+        window.scrollY -
+        Math.max(headerOffset, (window.innerHeight - elRect.height) / 2);
+  window.scrollTo({
+    top: Math.max(0, Math.min(maxScroll, Math.round(desiredTop))),
+    behavior: 'smooth',
+  });
+}
+
+function DashboardTourSession({
   workspaceName = 'Usaha Anda',
   ownerName = 'Pemilik',
   isEmptyWorkspace,
   onClose,
-}: DashboardTourProps) {
+}: Omit<DashboardTourProps, 'open'>) {
   const steps = buildSteps(workspaceName, ownerName, isEmptyWorkspace);
   const [stepIdx, setStepIdx] = useState(0);
   const [rect, setRect] = useState<{
@@ -130,21 +157,12 @@ export function DashboardTour({
     width: number;
     height: number;
   } | null>(null);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
 
   const currentStep = steps[stepIdx] ?? steps[0];
 
-  const findVisibleTarget = useCallback((selector?: string): Element | null => {
-    if (!selector) return null;
-    const nodes = document.querySelectorAll(selector);
-    for (const node of nodes) {
-      const r = node.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) return node;
-    }
-    return null;
-  }, []);
-
   const syncSpotlight = useCallback(() => {
-    if (!open || !currentStep.targetSelector) {
+    if (!currentStep.targetSelector) {
       setRect(null);
       return;
     }
@@ -161,36 +179,22 @@ export function DashboardTour({
       width: Math.min(window.innerWidth - 12, r.width + pad * 2),
       height: Math.min(window.innerHeight - 12, r.height + pad * 2),
     });
-  }, [open, currentStep.targetSelector, findVisibleTarget]);
+  }, [currentStep.targetSelector]);
 
   useEffect(() => {
-    if (!open) {
-      setStepIdx(0);
-      setRect(null);
-      return;
+    const dlg = dialogRef.current;
+    if (dlg && !dlg.open) {
+      dlg.showModal();
     }
+    return () => {
+      if (dlg?.open) dlg.close();
+    };
+  }, []);
+
+  useEffect(() => {
     if (currentStep.targetSelector) {
       const el = findVisibleTarget(currentStep.targetSelector);
-      if (el) {
-        const isFixedOrSidebar =
-          el.getAttribute('data-tour') === 'sidebar-nav' ||
-          el.getAttribute('data-tour') === 'mobile-nav';
-        if (isFixedOrSidebar) {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        } else {
-          const elRect = el.getBoundingClientRect();
-          const headerOffset = 104;
-          const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-          const desiredTop =
-            elRect.height > window.innerHeight - headerOffset - 40
-              ? elRect.top + window.scrollY - headerOffset
-              : elRect.top +
-                window.scrollY -
-                Math.max(headerOffset, (window.innerHeight - elRect.height) / 2);
-          const clampedTop = Math.max(0, Math.min(maxScroll, Math.round(desiredTop)));
-          window.scrollTo({ top: clampedTop, behavior: 'smooth' });
-        }
-      }
+      if (el) scrollTargetIntoView(el);
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -208,12 +212,10 @@ export function DashboardTour({
       window.removeEventListener('resize', syncSpotlight);
       window.removeEventListener('scroll', syncSpotlight);
     };
-  }, [open, stepIdx, currentStep.targetSelector, findVisibleTarget, syncSpotlight]);
+  }, [stepIdx, currentStep.targetSelector, syncSpotlight]);
 
   useEffect(() => {
-    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowRight') {
         if (stepIdx < steps.length - 1) setStepIdx(s => s + 1);
         else onClose();
@@ -224,164 +226,163 @@ export function DashboardTour({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, stepIdx, steps.length, onClose]);
+  }, [stepIdx, steps.length, onClose]);
 
   const isFirst = stepIdx === 0;
   const isLast = stepIdx === steps.length - 1;
 
-  return (
-    <AnimatePresence>
-      {open && (
-        <div
-          className="fixed inset-0 z-50 pointer-events-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Panduan Pengenalan Dasbor Taka"
-        >
-          {/* Dimmed click-catcher backdrop (when spotlight active, spotlight's own shadow dims outside so target stays razor sharp) */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={onClose}
-            className={
-              rect
-                ? 'fixed inset-0 bg-transparent'
-                : 'fixed inset-0 bg-[#07110c]/55 backdrop-blur-[1.5px]'
-            }
-          />
+  const dockClass = rect
+    ? currentStep.id === 'sidebar'
+      ? 'items-center justify-center sm:justify-end'
+      : currentStep.id === 'menu-table' || rect.top + rect.height / 2 > window.innerHeight * 0.54
+        ? 'items-start justify-center sm:justify-end pt-20 sm:pt-24'
+        : 'items-end justify-center sm:justify-end'
+    : 'items-end sm:items-center justify-center';
 
-          {/* Live emerald highlight ring around the active dashboard section (keeps highlighted target sharp) */}
-          {rect && (
-            <motion.div
-              aria-hidden="true"
-              initial={false}
-              animate={{
-                top: rect.top,
-                left: rect.left,
-                width: rect.width,
-                height: rect.height,
-              }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-none fixed z-[51] rounded-[24px] ring-[2.5px] ring-[#7bd93a] shadow-[0_0_0_9999px_rgba(7,17,12,0.56),0_0_32px_rgba(123,217,58,0.35)]"
-            />
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-label="Panduan Pengenalan Dasbor Taka"
+      onCancel={e => {
+        e.preventDefault();
+        onClose();
+      }}
+      className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none bg-transparent p-0 backdrop:bg-transparent overflow-visible"
+    >
+      {/* Accessible backdrop button */}
+      <button
+        type="button"
+        aria-label="Tutup panduan dasbor"
+        onClick={onClose}
+        className={
+          rect
+            ? 'fixed inset-0 cursor-default bg-transparent'
+            : 'fixed inset-0 cursor-default bg-[#07110c]/55 backdrop-blur-[1.5px]'
+        }
+      />
+
+      {/* Spotlight highlight ring positioned with GPU transform (zero layout-property animation) */}
+      {rect && (
+        <div
+          aria-hidden="true"
+          style={{
+            transform: `translate3d(${rect.left}px, ${rect.top}px, 0)`,
+            width: rect.width,
+            height: rect.height,
+          }}
+          className="pointer-events-none fixed left-0 top-0 z-[51] rounded-[24px] ring-[2.5px] ring-[#7bd93a] shadow-[0_0_0_9999px_rgba(7,17,12,0.56),0_0_32px_rgba(123,217,58,0.35)] transition-transform duration-200 ease-out"
+        />
+      )}
+
+      <div className={`fixed inset-0 z-[52] flex p-3.5 sm:p-6 pointer-events-none ${dockClass}`}>
+        <m.div
+          key={currentStep.id}
+          initial={{ opacity: 0, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 10, scale: 0.98 }}
+          transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+          className="pointer-events-auto w-full max-w-[540px] max-h-[82dvh] overflow-y-auto rounded-[24px] bg-[var(--card)] text-[var(--foreground)] p-5 sm:p-6 shadow-[var(--shadow-overlay)] ring-1 ring-[var(--border)]"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <TakaMascot mood="happy" size={48} label="Taka memandu dasbor" />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--fy-100)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--fy-accent-ink)]">
+                    <Sparkles className="h-3 w-3" />
+                    {currentStep.badge}
+                  </span>
+                  <span className="text-[11.5px] font-medium text-[var(--fy-faint)] num-tabular">
+                    Langkah {stepIdx + 1} dari {steps.length}
+                  </span>
+                </div>
+                <h3 className="mt-1 text-[18px] sm:text-[20px] font-semibold leading-snug tracking-[-0.025em] text-[var(--foreground)]">
+                  {currentStep.title}
+                </h3>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup panduan"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer fy-focus-ring"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <p className="mt-3.5 text-[13.5px] sm:text-[14px] leading-relaxed text-[var(--muted-foreground)]">
+            {currentStep.description}
+          </p>
+
+          <ul className="mt-3.5 space-y-2 rounded-[16px] bg-[var(--muted)] p-3.5 text-[13px] leading-relaxed text-[var(--foreground)]">
+            {currentStep.bullets.map(bullet => (
+              <li key={bullet} className="flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#1d7347] dark:text-[#7bd93a]" />
+                <span>{bullet}</span>
+              </li>
+            ))}
+          </ul>
+
+          {currentStep.tip && (
+            <p className="mt-3 border-l-[3px] border-[#1d7347] dark:border-[#7bd93a] pl-3 text-[12.5px] text-[var(--muted-foreground)]">
+              {currentStep.tip}
+            </p>
           )}
 
-          {/* Smartly dock tour card opposite the spotlighted section */}
-          <div
-            className={`fixed inset-0 z-[52] flex p-3.5 sm:p-6 pointer-events-none ${
-              rect
-                ? currentStep.id === 'sidebar'
-                  ? 'items-center justify-center sm:justify-end'
-                  : rect.top + rect.height / 2 > window.innerHeight * 0.54
-                    ? 'items-start justify-center sm:justify-end pt-20 sm:pt-24'
-                    : 'items-end justify-center sm:justify-end'
-                : 'items-end sm:items-center justify-center'
-            }`}
-          >
-            <motion.div
-              key={currentStep.id}
-              initial={{ opacity: 0, y: 16, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.98 }}
-              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto w-full max-w-[540px] max-h-[82dvh] overflow-y-auto rounded-[24px] bg-[var(--card)] text-[var(--foreground)] p-5 sm:p-6 shadow-[var(--shadow-overlay)] ring-1 ring-[var(--border)]"
-            >
-              {/* Header */}
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <TakaMascot mood="happy" size={48} label="Taka memandu dasbor" />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--fy-100)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--fy-accent-ink)]">
-                        <Sparkles className="h-3 w-3" />
-                        {currentStep.badge}
-                      </span>
-                      <span className="text-[11.5px] font-medium text-[var(--fy-faint)] num-tabular">
-                        Langkah {stepIdx + 1} dari {steps.length}
-                      </span>
-                    </div>
-                    <h3 className="mt-1 text-[18px] sm:text-[20px] font-semibold leading-snug tracking-[-0.025em] text-[var(--foreground)]">
-                      {currentStep.title}
-                    </h3>
-                  </div>
-                </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border)]">
+            <div className="flex items-center gap-1.5" role="tablist" aria-label="Langkah panduan">
+              {steps.map((s, idx) => (
                 <button
+                  key={s.id}
                   type="button"
-                  onClick={onClose}
-                  aria-label="Tutup panduan"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer fy-focus-ring"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+                  role="tab"
+                  aria-selected={idx === stepIdx}
+                  aria-label={`Langkah ${idx + 1}: ${s.badge}`}
+                  onClick={() => setStepIdx(idx)}
+                  className={`h-2 rounded-full transition-all cursor-pointer fy-focus-ring ${
+                    idx === stepIdx
+                      ? 'w-6 bg-[#1d7347] dark:bg-[#7bd93a]'
+                      : 'w-2 bg-[var(--border)] hover:bg-[var(--fy-faint)]'
+                  }`}
+                />
+              ))}
+            </div>
 
-              {/* Body */}
-              <p className="mt-3.5 text-[13.5px] sm:text-[14px] leading-relaxed text-[var(--muted-foreground)]">
-                {currentStep.description}
-              </p>
-
-              <ul className="mt-3.5 space-y-2 rounded-[16px] bg-[var(--muted)] p-3.5 text-[13px] leading-relaxed text-[var(--foreground)]">
-                {currentStep.bullets.map((bullet, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#1d7347] dark:text-[#7bd93a]" />
-                    <span>{bullet}</span>
-                  </li>
-                ))}
-              </ul>
-
-              {currentStep.tip && (
-                <p className="mt-3 border-l-[3px] border-[#1d7347] dark:border-[#7bd93a] pl-3 text-[12.5px] text-[var(--muted-foreground)]">
-                  {currentStep.tip}
-                </p>
+            <div className="flex items-center gap-2">
+              {!isLast && (
+                <Button variant="ghost" size="sm" onClick={onClose}>
+                  Lewati Tur
+                </Button>
               )}
-
-              {/* Progress dots + controls */}
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border)]">
-                <div className="flex items-center gap-1.5" aria-hidden="true">
-                  {steps.map((s, idx) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setStepIdx(idx)}
-                      className={`h-2 rounded-full transition-all cursor-pointer ${
-                        idx === stepIdx
-                          ? 'w-6 bg-[#1d7347] dark:bg-[#7bd93a]'
-                          : 'w-2 bg-[var(--border)] hover:bg-[var(--fy-faint)]'
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {!isLast && (
-                    <Button variant="ghost" size="sm" onClick={onClose}>
-                      Lewati Tur
-                    </Button>
-                  )}
-                  {!isFirst && (
-                    <Button variant="outline" size="sm" onClick={() => setStepIdx(s => s - 1)}>
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                      Kembali
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      if (isLast) onClose();
-                      else setStepIdx(s => s + 1);
-                    }}
-                  >
-                    {isLast ? 'Mulai Pakai Taka' : 'Lanjut'}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-            </motion.div>
+              {!isFirst && (
+                <Button variant="outline" size="sm" onClick={() => setStepIdx(s => s - 1)}>
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Kembali
+                </Button>
+              )}
+              <Button
+                size="sm"
+                onClick={() => {
+                  if (isLast) onClose();
+                  else setStepIdx(s => s + 1);
+                }}
+              >
+                {isLast ? 'Mulai Pakai Taka' : 'Lanjut'}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
-    </AnimatePresence>
+        </m.div>
+      </div>
+    </dialog>
   );
+}
+
+/**
+ * Step-by-step interactive dashboard tour for newly registered workspaces
+ * (and replayable anytime via the "Tur Panduan" button).
+ */
+export function DashboardTour({ open, ...rest }: DashboardTourProps) {
+  return <AnimatePresence>{open && <DashboardTourSession {...rest} />}</AnimatePresence>;
 }
