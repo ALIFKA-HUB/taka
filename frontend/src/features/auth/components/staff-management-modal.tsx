@@ -48,10 +48,14 @@ export function StaffManagementModal({ open, onClose }: StaffManagementModalProp
 
   useEffect(() => {
     if (open) {
-      setFormError(null);
       void loadStaff();
     }
   }, [open, loadStaff]);
+
+  const handleClose = () => {
+    setFormError(null);
+    onClose();
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,7 +121,7 @@ export function StaffManagementModal({ open, onClose }: StaffManagementModalProp
   return (
     <ModalOverlay
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       title="Kelola Tim Dapur"
       description="Buat akun khusus staf dapur agar bisa melihat takaran resep tanpa melihat modal atau keuntungan."
     >
@@ -151,20 +155,28 @@ export function StaffManagementModal({ open, onClose }: StaffManagementModalProp
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[12px] font-medium text-[var(--foreground)] mb-1">
+              <label
+                htmlFor="staff-create-name"
+                className="block text-[12px] font-medium text-[var(--foreground)] mb-1"
+              >
                 Nama Staf <span className="text-[var(--fy-rose)]">*</span>
               </label>
               <Input
+                id="staff-create-name"
                 value={name}
                 onChange={e => setName(e.target.value)}
                 placeholder="Contoh: Dina (Kepala Dapur)"
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[var(--foreground)] mb-1">
+              <label
+                htmlFor="staff-create-email"
+                className="block text-[12px] font-medium text-[var(--foreground)] mb-1"
+              >
                 Email Login Staf <span className="text-[var(--fy-rose)]">*</span>
               </label>
               <Input
+                id="staff-create-email"
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
@@ -175,13 +187,17 @@ export function StaffManagementModal({ open, onClose }: StaffManagementModalProp
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
             <div className="flex-1">
-              <label className="block text-[12px] font-medium text-[var(--foreground)] mb-1">
+              <label
+                htmlFor="staff-create-password"
+                className="block text-[12px] font-medium text-[var(--foreground)] mb-1"
+              >
                 Kata Sandi <span className="text-[var(--fy-rose)]">*</span>{' '}
                 <span className="font-normal text-[var(--fy-faint)]">
                   (8–72 karakter, huruf &amp; angka, tanpa spasi)
                 </span>
               </label>
               <Input
+                id="staff-create-password"
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}

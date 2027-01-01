@@ -67,11 +67,13 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
     signal,
   });
 
-  const payload = (await res.json().catch(() => ({}))) as ApiEnvelope<T>;
   if (!res.ok) {
-    const code = payload.error?.code ?? 'REQUEST_FAILED';
-    const message = payload.error?.message ?? `Permintaan gagal (${res.status}).`;
-    throw new ApiError(res.status, code, message, payload.error?.used_by_recipes);
+    const errPayload = (await res.json().catch(() => ({}))) as ApiEnvelope<T>;
+    const code = errPayload.error?.code ?? 'REQUEST_FAILED';
+    const message = errPayload.error?.message ?? `Permintaan gagal (${res.status}).`;
+    throw new ApiError(res.status, code, message, errPayload.error?.used_by_recipes);
   }
+
+  const payload = (await res.json().catch(() => ({}))) as ApiEnvelope<T>;
   return payload.data as T;
 }

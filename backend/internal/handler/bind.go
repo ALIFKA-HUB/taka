@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
+	"mime"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -18,9 +21,17 @@ import (
 
 const maxJSONBodyBytes int64 = 1 << 20 // 1 MiB ceiling against body flood DoS
 
-// DecodeStrictJSON decodes a single JSON object while rejecting unknown fields
-// to close mass-assignment attempts (e.g. injecting "role" or "workspace_id").
+// DecodeStrictJSON decodes a single JSON object while rejecting non-JSON content
+// types (closing simple-form text/plain CSRF) and unknown fields (mass-assignment).
 func DecodeStrictJSON(c *gin.Context, dst any) bool {
+	if rawCT := strings.TrimSpace(c.GetHeader("Content-Type")); rawCT != "" {
+		mediaType, _, err := mime.ParseMediaType(rawCT)
+		if err != nil || mediaType != "application/json" {
+			writeError(c, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Header Content-Type harus bernilai application/json.")
+			return false
+		}
+	}
+
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxJSONBodyBytes)
 	dec := json.NewDecoder(c.Request.Body)
 	dec.DisallowUnknownFields()
@@ -58,8 +69,8 @@ func writeError(c *gin.Context, status int, code, message string) {
 	})
 }
 
-// WriteServiceError maps domain, validation, and PostgreSQL errors without leaking
-// SQL constraints, table names, or connection details.
+// WriteServiceError maps domain, validation, and PostgreSQL errors without ever
+// leaking raw SQL constraints, table names, or connection details to clients.
 func WriteServiceError(c *gin.Context, err error) {
 	var inUseErr *repository.IngredientInUseError
 	if errors.As(err, &inUseErr) {
@@ -68,6 +79,18 @@ func WriteServiceError(c *gin.Context, err error) {
 				"code":            "INGREDIENT_IN_USE",
 				"message":         "Bahan baku tidak dapat dihapus karena masih digunakan oleh resep aktif.",
 				"used_by_recipes": inUseErr.RecipeNames,
+			},
+		})
+		return
+	}
+
+	var unitInUseErr *repository.IngredientUnitInUseError
+	if errors.As(err, &unitInUseErr) {
+		c.JSON(http.StatusConflict, gin.H{
+			"error": gin.H{
+				"code":            "INGREDIENT_UNIT_IN_USE",
+				"message":         "Satuan beli tidak dapat diubah karena bahan masih digunakan oleh resep aktif. Ubah atau hapus baris bahan di resep terkait terlebih dahulu.",
+				"used_by_recipes": unitInUseErr.RecipeNames,
 			},
 		})
 		return
@@ -95,6 +118,9 @@ func WriteServiceError(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrDuplicateIngredient):
 		writeError(c, http.StatusBadRequest, "DUPLICATE_INGREDIENT", err.Error())
 		return
+	case errors.Is(err, service.ErrValidation):
+		writeError(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+		return
 	}
 
 	var pgErr *pgconn.PgError
@@ -106,11 +132,12 @@ func WriteServiceError(c *gin.Context, err error) {
 		case "23503":
 			writeError(c, http.StatusConflict, "FOREIGN_KEY_CONFLICT", "Data masih dirujuk oleh entitas lain atau referensi tidak valid.")
 			return
-		case "22P02", "23514":
+		case "22P02", "22001", "22003", "23514":
 			writeError(c, http.StatusBadRequest, "VALIDATION_ERROR", "Format atau rentang nilai data tidak valid.")
 			return
 		}
 	}
 
-	writeError(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	slog.Error("unhandled service error", "path", c.FullPath(), "err", err)
+	writeError(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.")
 }

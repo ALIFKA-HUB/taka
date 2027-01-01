@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import { formatIDR, formatPct } from '@/lib/format';
 import type { MarginStatus } from '@/types/api';
 
@@ -115,14 +115,16 @@ export function PillBarChart({ items, onSelect }: PillBarChartProps) {
         >
           {items.map((item, idx) => {
             const isSelected = idx === clampedIdx;
+            const isLoss = item.valuePct <= 0;
             const isBelowHealthy = item.status !== 'SEHAT';
-            const heightPct = Math.max(
-              24,
-              Math.min(100, Math.round((Math.max(0, item.valuePct) / maxVal) * 100))
-            );
+            const heightPct = isLoss
+              ? 18
+              : Math.max(20, Math.min(100, Math.round((item.valuePct / maxVal) * 100)));
 
             let fillClass = 'bg-[#1d7347]';
-            if (isBelowHealthy) {
+            if (isLoss) {
+              fillClass = 'bg-[var(--fy-rose)]/85 ring-2 ring-inset ring-[var(--fy-rose)]';
+            } else if (isBelowHealthy) {
               fillClass = 'fy-hatch';
             } else if (isSelected) {
               fillClass = 'bg-[#7daa8d]';
@@ -138,7 +140,7 @@ export function PillBarChart({ items, onSelect }: PillBarChartProps) {
                   }}
                   type="button"
                   aria-pressed={isSelected}
-                  aria-label={`${item.label}: margin ${formatPct(item.valuePct)}`}
+                  aria-label={`${item.label}: margin ${formatPct(item.valuePct)}${isLoss ? ' (Rugi)' : ''}`}
                   style={{ height: `${heightPct}%` }}
                   onPointerEnter={() => setSelectedIdx(idx)}
                   onFocus={() => setSelectedIdx(idx)}
@@ -146,9 +148,9 @@ export function PillBarChart({ items, onSelect }: PillBarChartProps) {
                     setSelectedIdx(idx);
                     onSelect?.(item);
                   }}
-                  className="relative self-end mx-auto w-full max-w-[76px] min-h-[40px] rounded-full overflow-hidden cursor-pointer fy-focus-ring"
+                  className="relative self-end mx-auto w-full max-w-[76px] min-h-[28px] rounded-full overflow-hidden cursor-pointer fy-focus-ring"
                 >
-                  <motion.span
+                  <m.span
                     initial={prefersReduced ? false : { y: '104%' }}
                     animate={{ y: '0%' }}
                     transition={{
@@ -156,10 +158,16 @@ export function PillBarChart({ items, onSelect }: PillBarChartProps) {
                       delay: 0.14 + idx * 0.07,
                       ease: [0.16, 1, 0.3, 1],
                     }}
-                    className={`block h-full w-full rounded-full transition-[filter,background-color] duration-150 hover:brightness-105 ${fillClass}`}
-                  />
+                    className={`grid place-items-center h-full w-full rounded-full transition-[filter,background-color] duration-150 hover:brightness-105 ${fillClass}`}
+                  >
+                    {isLoss && (
+                      <span className="text-[10px] font-bold tracking-wider uppercase text-white">
+                        Rugi
+                      </span>
+                    )}
+                  </m.span>
                 </button>
-                <motion.span
+                <m.span
                   initial={prefersReduced ? false : { opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{
@@ -171,11 +179,13 @@ export function PillBarChart({ items, onSelect }: PillBarChartProps) {
                   className={`text-center text-[12px] truncate transition-colors ${
                     isSelected
                       ? 'font-semibold text-[var(--foreground)]'
-                      : 'font-normal text-[var(--fy-faint)]'
+                      : isLoss
+                        ? 'font-medium text-[var(--fy-rose)]'
+                        : 'font-normal text-[var(--fy-faint)]'
                   }`}
                 >
                   {item.shortLabel}
-                </motion.span>
+                </m.span>
               </li>
             );
           })}

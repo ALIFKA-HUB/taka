@@ -25,15 +25,10 @@ export function AnimatedNumber({
   const ref = useRef<HTMLSpanElement | null>(null);
   const inView = useInView(ref, { once: true, amount: 0.25 });
   const prevValueRef = useRef<number>(0);
-  const [display, setDisplay] = useState<number>(prefersReduced ? value : 0);
+  const [display, setDisplay] = useState<number>(value);
 
   useEffect(() => {
-    if (prefersReduced) {
-      setDisplay(value);
-      prevValueRef.current = value;
-      return;
-    }
-    if (!inView) return;
+    if (prefersReduced || !inView) return;
 
     const from = prevValueRef.current;
     const controls = animate(from, value, {
@@ -53,7 +48,7 @@ export function AnimatedNumber({
 
   return (
     <span ref={ref} className={className}>
-      {formatter(display)}
+      {formatter(prefersReduced ? value : display)}
     </span>
   );
 }

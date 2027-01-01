@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -35,7 +35,7 @@ export function ModalOverlay({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -45,7 +45,7 @@ export function ModalOverlay({
             if (e.target === e.currentTarget) onClose();
           }}
         >
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             initial={isSheet ? { x: 36, opacity: 0 } : { y: 14, opacity: 0 }}
@@ -80,8 +80,8 @@ export function ModalOverlay({
               </button>
             </div>
             <div className="p-6 flex-1">{children}</div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

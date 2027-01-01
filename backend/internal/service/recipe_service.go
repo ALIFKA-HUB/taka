@@ -167,28 +167,44 @@ func (s *RecipeService) ListStaff(ctx context.Context, workspaceID int64, catego
 }
 
 func validateUpsertRecipe(req dto.UpsertRecipeRequest) error {
-	if strings.TrimSpace(req.Name) == "" || len(strings.TrimSpace(req.Name)) > 120 {
-		return errors.New("nama menu wajib diisi (maksimal 120 karakter)")
+	name := strings.TrimSpace(req.Name)
+	if name == "" || len([]rune(name)) > 120 {
+		return newValidationError("nama menu wajib diisi (maksimal 120 karakter)")
+	}
+	if len([]rune(strings.TrimSpace(req.Category))) > 60 {
+		return newValidationError("kategori menu maksimal 60 karakter")
+	}
+	if len([]rune(strings.TrimSpace(req.KitchenNotes))) > 2000 {
+		return newValidationError("catatan dapur maksimal 2000 karakter")
 	}
 	if req.SellingPriceIDR <= 0 || req.SellingPriceIDR > maxAmountIDR {
 		return ErrInvalidAmount
 	}
 	if req.PackagingCostIDR < 0 || req.PackagingCostIDR > maxAmountIDR ||
 		req.OverheadCostIDR < 0 || req.OverheadCostIDR > maxAmountIDR {
-		return errors.New("biaya kemasan dan overhead tidak boleh negatif")
+		return newValidationError("biaya kemasan dan overhead tidak boleh negatif")
+	}
+	if !isFiniteFloat(req.TargetMarginPct) {
+		return ErrInvalidTargetMargin
 	}
 	target := decimal.NewFromFloat(req.TargetMarginPct)
 	if target.LessThan(decOne) || target.GreaterThan(decNinety) {
 		return ErrInvalidTargetMargin
 	}
 	if len(req.Items) == 0 {
-		return errors.New("tambahkan minimal 1 bahan baku agar HPP resep dapat dihitung")
+		return newValidationError("tambahkan minimal 1 bahan baku agar HPP resep dapat dihitung")
+	}
+	if len(req.Items) > 100 {
+		return newValidationError("maksimal 100 baris bahan per resep")
 	}
 
 	seen := make(map[int64]struct{}, len(req.Items))
 	for _, it := range req.Items {
-		if it.IngredientID <= 0 || it.UsageQty <= 0 {
-			return errors.New("setiap baris bahan wajib memiliki ID valid dan takaran lebih dari 0")
+		if it.IngredientID <= 0 || !isFiniteFloat(it.UsageQty) || it.UsageQty <= 0 || it.UsageQty > maxQuantityVal {
+			return newValidationError("setiap baris bahan wajib memiliki ID valid dan takaran lebih dari 0")
+		}
+		if len([]rune(strings.TrimSpace(it.PrepNote))) > 160 {
+			return newValidationError("catatan persiapan bahan maksimal 160 karakter")
 		}
 		if _, dup := seen[it.IngredientID]; dup {
 			return ErrDuplicateIngredient

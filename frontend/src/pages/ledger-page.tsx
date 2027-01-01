@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, History } from 'lucide-react';
 import { toast } from 'sonner';
 import { fetchIngredients, fetchPriceLogs } from '@/features/ingredients/api/ingredients-api';
@@ -48,7 +48,7 @@ export function LedgerPage() {
   };
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -188,6 +188,6 @@ export function LedgerPage() {
           )}
         </CardContent>
       </Card>
-    </motion.div>
+    </m.div>
   );
 }

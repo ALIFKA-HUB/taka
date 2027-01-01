@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { ArrowUpRight, ChefHat, Plus, Search, Trash2, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/hooks/use-auth';
@@ -75,7 +75,7 @@ function OwnerRecipesCatalog({ onPreviewKitchen }: { onPreviewKitchen: () => voi
   };
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -115,8 +115,14 @@ function OwnerRecipesCatalog({ onPreviewKitchen }: { onPreviewKitchen: () => voi
             </CardDescription>
           </div>
           <div className="relative w-full sm:w-64">
+            <label htmlFor="recipes-search" className="sr-only">
+              Cari resep atau kategori
+            </label>
             <Search className="h-4 w-4 text-[var(--fy-faint)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
+              id="recipes-search"
+              type="search"
+              aria-label="Cari resep atau kategori"
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Cari nama atau kategori..."
@@ -229,6 +235,6 @@ function OwnerRecipesCatalog({ onPreviewKitchen }: { onPreviewKitchen: () => voi
           )}
         </CardContent>
       </Card>
-    </motion.div>
+    </m.div>
   );
 }

@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
-  ArrowUpRight,
-  CheckCircle2,
   History,
   Loader2,
   MessageSquarePlus,
@@ -11,7 +9,6 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  Wand2,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -21,10 +18,14 @@ import { Button } from '@/components/ui/button';
 import { updateWorkspaceSettingsRequest } from '@/features/auth/api/auth-api';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { askTakaCopilot } from '@/features/copilot/api/copilot-api';
+import {
+  CopilotMessageItem,
+  type ChatMessage,
+} from '@/features/copilot/components/copilot-message-item';
 import { createIngredient, updateIngredient } from '@/features/ingredients/api/ingredients-api';
 import { patchRecipeSellingPrice } from '@/features/recipes/api/recipes-api';
 import { ApiError } from '@/lib/api-client';
-import { formatIDR, formatPct } from '@/lib/format';
+import { formatIDR } from '@/lib/format';
 import type {
   CopilotAction,
   CopilotHistoryMessage,
@@ -32,15 +33,6 @@ import type {
   CopilotResponse,
   PurchaseUnit,
 } from '@/types/api';
-
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  text: string;
-  response?: CopilotResponse;
-  actionStatus?: 'idle' | 'done' | 'dismissed';
-  actionDoneText?: string;
-}
 
 interface ChatThread {
   id: string;
@@ -112,69 +104,6 @@ function getContextPrompts(
   };
 }
 
-function toneBadgeClass(tone: 'positive' | 'warning' | 'danger' | 'neutral'): string {
-  switch (tone) {
-    case 'positive':
-      return 'bg-[var(--fy-100)] text-[var(--fy-accent-ink)]';
-    case 'warning':
-      return 'bg-[var(--fy-amber-bg)] text-[var(--fy-amber)]';
-    case 'danger':
-      return 'bg-[var(--fy-rose-bg)] text-[var(--fy-rose)]';
-    default:
-      return 'bg-[var(--muted)] text-[var(--foreground)]';
-  }
-}
-
-function renderActionDetails(
-  action: CopilotProposedAction
-): Array<{ label: string; value: string }> {
-  const p = action.payload;
-  switch (action.type) {
-    case 'create_ingredient':
-      return [
-        { label: 'Nama Bahan', value: String(p.name ?? '-') },
-        {
-          label: 'Jumlah & Satuan',
-          value: `${Number(p.purchase_qty ?? 1)} ${String(p.purchase_unit ?? 'kg')}`,
-        },
-        { label: 'Harga Beli', value: formatIDR(Number(p.current_price_idr ?? 0)) },
-        { label: 'Perkiraan Susut (Yield)', value: `${Number(p.yield_pct ?? 85)}%` },
-      ];
-    case 'update_ingredient_price':
-      return [
-        { label: 'Bahan', value: String(p.ingredient_name ?? '-') },
-        { label: 'Harga Lama', value: formatIDR(Number(p.old_price_idr ?? 0)) },
-        {
-          label: 'Harga Baru',
-          value: `${formatIDR(Number(p.new_price_idr ?? 0))}/${String(p.purchase_unit ?? 'kg')}`,
-        },
-      ];
-    case 'update_recipe_price':
-      return [
-        { label: 'Menu', value: String(p.recipe_name ?? '-') },
-        { label: 'Harga Lama', value: formatIDR(Number(p.old_price_idr ?? 0)) },
-        { label: 'Harga Jual Baru', value: formatIDR(Number(p.selling_price_idr ?? 0)) },
-        { label: 'Estimasi Untung', value: formatPct(Number(p.projected_margin_pct ?? 0)) },
-      ];
-    case 'update_fixed_cost':
-      return [
-        {
-          label: 'Biaya Tetap Baru',
-          value: `${formatIDR(Number(p.monthly_fixed_cost_idr ?? 0))}/bulan`,
-        },
-      ];
-    case 'open_recipe_draft':
-      return [
-        { label: 'Nama Menu', value: String(p.name ?? '-') },
-        { label: 'Kategori', value: String(p.category ?? 'Makanan') },
-        { label: 'Harga Jual', value: formatIDR(Number(p.selling_price_idr ?? 20000)) },
-        { label: 'Target Untung', value: `${Number(p.target_margin_pct ?? 30)}%` },
-      ];
-    default:
-      return [];
-  }
-}
-
 function makeThreadId(): string {
   return `t-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -198,6 +127,391 @@ function saveThreads(storageKey: string, threads: ChatThread[]) {
   }
 }
 
+function buildRecipeDraftUrl(payload: Record<string, unknown>): string {
+  const params = new URLSearchParams();
+  if (payload.name) params.set('name', String(payload.name));
+  if (payload.category) params.set('category', String(payload.category));
+  if (payload.selling_price_idr) params.set('price', String(Number(payload.selling_price_idr)));
+  if (payload.packaging_cost_idr !== undefined) {
+    params.set('packaging', String(Number(payload.packaging_cost_idr)));
+  }
+  if (payload.overhead_cost_idr !== undefined) {
+    params.set('overhead', String(Number(payload.overhead_cost_idr)));
+  }
+  if (payload.target_margin_pct) params.set('target', String(Number(payload.target_margin_pct)));
+  return `/recipes/new?${params.toString()}`;
+}
+
+function upsertUserMessage(
+  prev: ChatThread[],
+  threadId: string,
+  titleSource: string,
+  msg: ChatMessage
+): ChatThread[] {
+  const existing = prev.find(t => t.id === threadId);
+  if (existing) {
+    const updated: ChatThread = {
+      ...existing,
+      updatedAt: Date.now(),
+      messages: [...existing.messages, msg].slice(-MAX_MESSAGES_PER_THREAD),
+    };
+    return [updated, ...prev.filter(t => t.id !== threadId)].slice(0, MAX_SAVED_THREADS);
+  }
+  const created: ChatThread = {
+    id: threadId,
+    title: titleSource.length > 44 ? `${titleSource.slice(0, 44)}…` : titleSource,
+    updatedAt: Date.now(),
+    messages: [msg],
+  };
+  return [created, ...prev].slice(0, MAX_SAVED_THREADS);
+}
+
+function appendThreadMessage(prev: ChatThread[], threadId: string, msg: ChatMessage): ChatThread[] {
+  return prev.map(t =>
+    t.id === threadId
+      ? {
+          ...t,
+          updatedAt: Date.now(),
+          messages: [...t.messages, msg].slice(-MAX_MESSAGES_PER_THREAD),
+        }
+      : t
+  );
+}
+
+function buildSourceLabel(resp: CopilotResponse | null | undefined, fallbackLabel: string) {
+  if (resp?.source === 'gemini') {
+    return (
+      <>
+        <span className="sm:hidden">Gemini AI</span>
+        <span className="hidden sm:inline">Gemini · {resp.model ?? 'Live'}</span>
+      </>
+    );
+  }
+  if (resp?.source === 'groq') {
+    return (
+      <>
+        <span className="sm:hidden">Groq AI</span>
+        <span className="hidden sm:inline">Groq · {resp.model ?? 'Live'}</span>
+      </>
+    );
+  }
+  return fallbackLabel;
+}
+
+async function executeOwnerAction(
+  action: CopilotProposedAction,
+  refreshSession: () => Promise<void>
+): Promise<{ doneText: string; toastText: string }> {
+  const p = action.payload;
+  if (action.type === 'create_ingredient') {
+    const unitRaw = String(p.purchase_unit ?? 'kg');
+    const unit: PurchaseUnit = unitRaw === 'L' || unitRaw === 'pcs' ? unitRaw : 'kg';
+    const created = await createIngredient({
+      name: String(p.name ?? '').trim(),
+      purchase_unit: unit,
+      purchase_qty: Number(p.purchase_qty ?? 1),
+      current_price_idr: Math.round(Number(p.current_price_idr ?? 0)),
+      yield_pct: Number(p.yield_pct ?? 85),
+      note: String(p.note ?? 'Ditambahkan lewat Taka Copilot'),
+    });
+    window.dispatchEvent(new CustomEvent('taka:data-mutated'));
+    return {
+      doneText: `Bahan "${created.name}" (${formatIDR(created.current_price_idr)}/${created.purchase_unit}) tersimpan ke Daftar Bahan & Riwayat Harga!`,
+      toastText: `Bahan "${created.name}" berhasil ditambahkan lewat Taka Copilot.`,
+    };
+  }
+  if (action.type === 'update_ingredient_price') {
+    const res = await updateIngredient(Number(p.ingredient_id), {
+      current_price_idr: Math.round(Number(p.new_price_idr ?? p.current_price_idr ?? 0)),
+      note: String(p.note ?? 'Diperbarui lewat Taka Copilot'),
+    });
+    window.dispatchEvent(new CustomEvent('taka:data-mutated'));
+    return {
+      doneText: `Harga "${res.ingredient.name}" diperbarui ke ${formatIDR(res.ingredient.current_price_idr)}/${res.ingredient.purchase_unit} (tercatat di Riwayat Harga)!`,
+      toastText: `Harga "${res.ingredient.name}" diperbarui lewat Taka Copilot.`,
+    };
+  }
+  if (action.type === 'update_recipe_price') {
+    const nextPrice = Math.round(Number(p.selling_price_idr ?? 0));
+    await patchRecipeSellingPrice(Number(p.recipe_id), nextPrice);
+    window.dispatchEvent(new CustomEvent('taka:data-mutated'));
+    return {
+      doneText: `Harga jual "${String(p.recipe_name ?? 'Menu')}" diperbarui ke ${formatIDR(nextPrice)}. Untung & BEP langsung terhitung ulang!`,
+      toastText: `Harga jual menu diperbarui ke ${formatIDR(nextPrice)}.`,
+    };
+  }
+  const nextCost = Math.round(Number(p.monthly_fixed_cost_idr ?? 0));
+  await updateWorkspaceSettingsRequest({ monthly_fixed_cost_idr: nextCost });
+  await refreshSession();
+  window.dispatchEvent(new CustomEvent('taka:data-mutated'));
+  return {
+    doneText: `Biaya tetap bulanan diubah menjadi ${formatIDR(nextCost)}/bln. Target Balik Modal (BEP) dihitung ulang!`,
+    toastText: `Biaya tetap bulanan diubah menjadi ${formatIDR(nextCost)}.`,
+  };
+}
+
+function CopilotHeader({
+  mascotMood,
+  isOwner,
+  latestResp,
+  contextLabel,
+  threadCount,
+  historyOpen,
+  onToggleHistory,
+  onNewChat,
+  onClose,
+}: {
+  mascotMood: TakaMood;
+  isOwner: boolean;
+  latestResp: CopilotResponse | null | undefined;
+  contextLabel: string;
+  threadCount: number;
+  historyOpen: boolean;
+  onToggleHistory: () => void;
+  onNewChat: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3.5 sm:px-5 py-3 shrink-0">
+      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div className="shrink-0">
+          <TakaMascot3D mood={mascotMood} size={52} />
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <h2 className="text-[16px] sm:text-[17px] font-semibold tracking-[-0.02em] text-[var(--foreground)] whitespace-nowrap">
+              Taka Copilot
+            </h2>
+            <span className="max-w-[116px] sm:max-w-none truncate whitespace-nowrap rounded-[6px] bg-[var(--fy-100)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--fy-accent-ink)] shadow-[inset_0_0_0_1px_currentColor]">
+              {buildSourceLabel(latestResp, contextLabel)}
+            </span>
+            {!isOwner && (
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-[6px] bg-[var(--muted)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--muted-foreground)] shrink-0">
+                <ShieldCheck className="h-3 w-3" />
+                0% Modal
+              </span>
+            )}
+          </div>
+          <p className="text-[11.5px] sm:text-[12px] text-[var(--muted-foreground)] mt-0.5 truncate">
+            {isOwner
+              ? 'Obrolan nyambung · Kuliner, modal (HPP), simulasi, & input 1-klik.'
+              : 'Asisten dapur: hitung takaran porsi & SOP masak.'}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        {threadCount > 0 && (
+          <button
+            type="button"
+            onClick={onToggleHistory}
+            aria-expanded={historyOpen}
+            title="Riwayat Obrolan"
+            className={`inline-flex h-8 sm:h-9 items-center gap-1 rounded-full px-2.5 sm:px-3 text-[12px] font-medium transition-colors cursor-pointer fy-focus-ring ${
+              historyOpen
+                ? 'bg-[var(--fy-100)] text-[var(--fy-accent-ink)]'
+                : 'bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+            }`}
+          >
+            <History className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Riwayat</span>
+            <span className="font-mono text-[11px]">{threadCount}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onNewChat}
+          title="Mulai Obrolan Baru"
+          className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full bg-[var(--muted)] px-2.5 sm:px-3 text-[12px] font-medium text-[var(--foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--fy-accent-ink)] transition-colors cursor-pointer fy-focus-ring"
+        >
+          <MessageSquarePlus className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Baru</span>
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup Taka Copilot"
+          className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--foreground)] transition-colors cursor-pointer fy-focus-ring"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CopilotHistoryDrawer({
+  threads,
+  activeThreadId,
+  onSelect,
+  onDelete,
+}: {
+  threads: ChatThread[];
+  activeThreadId: string | null;
+  onSelect: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <m.div
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -6 }}
+      transition={{ duration: 0.18 }}
+      className="border-b border-[var(--border)] bg-[var(--muted)]/60 shrink-0"
+    >
+      <div className="p-3 max-h-[168px] overflow-y-auto space-y-1.5">
+        <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--fy-faint)]">
+          Riwayat Percakapan ({threads.length})
+        </p>
+        {threads.map(t => {
+          const isCurrent = t.id === activeThreadId;
+          return (
+            <div
+              key={t.id}
+              className={`flex items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-[12.5px] transition-colors ${
+                isCurrent
+                  ? 'bg-[var(--card)] font-semibold text-[var(--foreground)] ring-1 ring-[#1d7347]/30'
+                  : 'hover:bg-[var(--card)]/70 text-[var(--muted-foreground)]'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => onSelect(t.id)}
+                className="flex-1 truncate text-left cursor-pointer"
+              >
+                {t.title}
+                <span className="ml-2 text-[11px] font-normal text-[var(--fy-faint)]">
+                  ({t.messages.length} pesan)
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onDelete(t.id)}
+                aria-label={`Hapus percakapan ${t.title}`}
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[var(--fy-faint)] hover:bg-[var(--fy-rose-bg)] hover:text-[var(--fy-rose)] transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </m.div>
+  );
+}
+
+function CopilotEmptyState({
+  isOwner,
+  contextLabel,
+  prompts,
+  onSelectPrompt,
+}: {
+  isOwner: boolean;
+  contextLabel: string;
+  prompts: string[];
+  onSelectPrompt: (prompt: string) => void;
+}) {
+  return (
+    <div className="space-y-4 py-2">
+      <div className="rounded-[18px] bg-[var(--muted)]/80 p-4 space-y-1.5">
+        <p className="text-[14px] font-semibold text-[var(--foreground)]">
+          {isOwner
+            ? 'Halo! Mau cek untung, simulasi harga, atau minta Taka bantu input data?'
+            : 'Halo tim dapur! Mau hitung takaran porsi menu apa hari ini?'}
+        </p>
+        <p className="text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
+          {isOwner
+            ? 'Percakapan di sini nyambung antar-pesan. Kamu bisa tanya dulu menu yang rawan rugi, lalu langsung bilang "ubah harga jualnya jadi 19.500".'
+            : 'Sebutkan nama menu dan jumlah porsi (misal 10 atau 25 porsi) untuk melihat takaran bersih dan berat mentah gudang.'}
+        </p>
+      </div>
+
+      <div className="space-y-2.5">
+        <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[var(--fy-faint)]">
+          Saran Cepat · {contextLabel}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {prompts.map(item => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => onSelectPrompt(item)}
+              className="rounded-full bg-[var(--muted)] px-3.5 py-2 text-[13px] font-medium text-[var(--foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--fy-accent-ink)] transition-colors cursor-pointer fy-focus-ring text-left"
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CopilotComposer({
+  inputRef,
+  query,
+  loading,
+  isOwner,
+  onChange,
+  onSubmit,
+}: {
+  inputRef: RefObject<HTMLInputElement | null>;
+  query: string;
+  loading: boolean;
+  isOwner: boolean;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <form
+      onSubmit={e => {
+        e.preventDefault();
+        if (!query.trim() || loading) return;
+        onSubmit();
+      }}
+      className="border-t border-[var(--border)] bg-[var(--muted)]/55 px-3 sm:px-4 py-3 space-y-2 shrink-0"
+    >
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Sparkles className="pointer-events-none absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fy-accent-ink)]" />
+          <input
+            ref={inputRef}
+            type="text"
+            aria-label="Pertanyaan untuk Taka Copilot"
+            value={query}
+            onChange={e => onChange(e.target.value)}
+            placeholder={
+              isOwner
+                ? 'Tanya Taka atau minta bantu input data...'
+                : 'Contoh: Takaran 15 porsi Ayam Geprek'
+            }
+            className="h-11 w-full min-w-0 rounded-full border-[1.5px] border-[var(--border)] bg-[var(--card)] pl-10 sm:pl-11 pr-3.5 text-[14px] text-[var(--foreground)] placeholder:text-[var(--fy-faint)] outline-none focus-visible:border-[#43865f] focus-visible:shadow-[0_0_0_3px_rgb(67_134_95/0.2)]"
+          />
+        </div>
+        <Button
+          type="submit"
+          size="md"
+          className="shrink-0 px-3.5 sm:px-5"
+          disabled={loading || !query.trim()}
+        >
+          {loading ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <>
+              <span className="hidden sm:inline">Kirim</span>
+              <Send className="h-3.5 w-3.5" />
+            </>
+          )}
+        </Button>
+      </div>
+      <p className="px-2 text-[11px] text-[var(--fy-faint)] flex items-center justify-between gap-2">
+        <span>Khusus topik kuliner, modal (HPP), simulasi harga, &amp; panduan Taka.</span>
+        <span className="hidden sm:inline">Aman · Konfirmasi sebelum simpan</span>
+      </p>
+    </form>
+  );
+}
+
 interface TakaCopilotModalProps {
   open: boolean;
   initialQuery?: string;
@@ -219,23 +533,31 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
     [workspace?.id, user?.id, user?.role]
   );
 
-  const [threads, setThreads] = useState<ChatThread[]>([]);
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [threads, setThreads] = useState<ChatThread[]>(() => loadThreads(storageKey));
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(
+    () => loadThreads(storageKey)[0]?.id ?? null
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
-
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [executingMsgId, setExecutingMsgId] = useState<string | null>(null);
+
   const inputRef = useRef<HTMLInputElement | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const lastInitialSentRef = useRef('');
+  const loadedKeyRef = useRef(storageKey);
 
-  // Load workspace & user-scoped threads when identity changes
   useEffect(() => {
+    if (loadedKeyRef.current === storageKey) return;
+    loadedKeyRef.current = storageKey;
     const saved = loadThreads(storageKey);
     setThreads(saved);
     setActiveThreadId(saved[0]?.id ?? null);
   }, [storageKey]);
+
+  useEffect(() => {
+    saveThreads(storageKey, threads);
+  }, [storageKey, threads]);
 
   const activeThread = useMemo(
     () => threads.find(t => t.id === activeThreadId) ?? null,
@@ -243,41 +565,24 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
   );
   const messages = useMemo(() => activeThread?.messages ?? [], [activeThread]);
 
-  const latestAssistantResp = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role === 'assistant' && messages[i].response) {
-        return messages[i].response;
-      }
-    }
-    return null;
-  }, [messages]);
-
-  const updateAndPersist = useCallback(
-    (updater: (prev: ChatThread[]) => ChatThread[]) => {
-      setThreads(prev => {
-        const next = updater(prev).slice(0, MAX_SAVED_THREADS);
-        saveThreads(storageKey, next);
-        return next;
-      });
-    },
-    [storageKey]
+  const latestAssistantResp = useMemo(
+    () => [...messages].reverse().find(msg => msg.role === 'assistant' && msg.response)?.response,
+    [messages]
   );
 
   const startNewChat = useCallback(() => {
     setActiveThreadId(null);
     setHistoryOpen(false);
     setQuery('');
-    window.setTimeout(() => inputRef.current?.focus(), 40);
+    inputRef.current?.focus();
   }, []);
 
   const deleteThread = useCallback(
     (id: string) => {
-      updateAndPersist(prev => prev.filter(t => t.id !== id));
-      if (activeThreadId === id) {
-        setActiveThreadId(null);
-      }
+      setThreads(prev => prev.filter(t => t.id !== id));
+      if (activeThreadId === id) setActiveThreadId(null);
     },
-    [activeThreadId, updateAndPersist]
+    [activeThreadId]
   );
 
   const runPrompt = useCallback(
@@ -285,43 +590,20 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
       const clean = text.trim();
       if (!clean || loading) return;
 
-      const userMsg: ChatMessage = {
-        id: `m-u-${Date.now()}`,
-        role: 'user',
-        text: clean,
-      };
-
+      const userMsg: ChatMessage = { id: `m-u-${Date.now()}`, role: 'user', text: clean };
       const targetThreadId = activeThreadId ?? makeThreadId();
-      const priorMessages = activeThread?.messages ?? [];
-      const historyPayload: CopilotHistoryMessage[] = priorMessages.slice(-8).map(m => ({
-        role: m.role,
-        content: m.role === 'assistant' ? (m.response?.answer ?? m.text) : m.text,
-      }));
+      const historyPayload: CopilotHistoryMessage[] = (activeThread?.messages ?? [])
+        .slice(-8)
+        .map(msg => ({
+          role: msg.role,
+          content: msg.role === 'assistant' ? (msg.response?.answer ?? msg.text) : msg.text,
+        }));
 
-      // Optimistically append user bubble into the active (or new) thread
       setActiveThreadId(targetThreadId);
       setHistoryOpen(false);
       setQuery('');
       setLoading(true);
-
-      updateAndPersist(prev => {
-        const existing = prev.find(t => t.id === targetThreadId);
-        if (existing) {
-          const updated: ChatThread = {
-            ...existing,
-            updatedAt: Date.now(),
-            messages: [...existing.messages, userMsg].slice(-MAX_MESSAGES_PER_THREAD),
-          };
-          return [updated, ...prev.filter(t => t.id !== targetThreadId)];
-        }
-        const created: ChatThread = {
-          id: targetThreadId,
-          title: clean.length > 44 ? `${clean.slice(0, 44)}…` : clean,
-          updatedAt: Date.now(),
-          messages: [userMsg],
-        };
-        return [created, ...prev];
-      });
+      setThreads(prev => upsertUserMessage(prev, targetThreadId, clean, userMsg));
 
       try {
         const res = await askTakaCopilot({
@@ -336,42 +618,21 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
           response: res,
           actionStatus: 'idle',
         };
-        updateAndPersist(prev =>
-          prev.map(t =>
-            t.id === targetThreadId
-              ? {
-                  ...t,
-                  updatedAt: Date.now(),
-                  messages: [...t.messages, assistantMsg].slice(-MAX_MESSAGES_PER_THREAD),
-                }
-              : t
-          )
-        );
+        setThreads(prev => appendThreadMessage(prev, targetThreadId, assistantMsg));
       } catch (err) {
         const errMsg =
           err instanceof ApiError ? err.message : 'Taka Copilot gagal memproses permintaan.';
         toast.error(errMsg);
-        const failMsg: ChatMessage = {
-          id: `m-e-${Date.now()}`,
-          role: 'assistant',
-          text: errMsg,
-        };
-        updateAndPersist(prev =>
-          prev.map(t =>
-            t.id === targetThreadId
-              ? { ...t, updatedAt: Date.now(), messages: [...t.messages, failMsg] }
-              : t
-          )
-        );
+        const failMsg: ChatMessage = { id: `m-e-${Date.now()}`, role: 'assistant', text: errMsg };
+        setThreads(prev => appendThreadMessage(prev, targetThreadId, failMsg));
       } finally {
         setLoading(false);
-        window.setTimeout(() => inputRef.current?.focus(), 40);
+        inputRef.current?.focus();
       }
     },
-    [activeThread, activeThreadId, loading, location.pathname, updateAndPersist]
+    [activeThread, activeThreadId, loading, location.pathname]
   );
 
-  // Scroll smoothly to bottom whenever messages or loading state changes
   useEffect(() => {
     if (!open) return;
     feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -386,42 +647,32 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
+
+    let focusTimer: number | null = null;
     const trimmedInit = initialQuery.trim();
     if (trimmedInit && lastInitialSentRef.current !== trimmedInit) {
       lastInitialSentRef.current = trimmedInit;
       void runPrompt(trimmedInit);
     } else {
-      window.setTimeout(() => inputRef.current?.focus(), 60);
+      focusTimer = window.setTimeout(() => inputRef.current?.focus(), 60);
     }
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (focusTimer !== null) window.clearTimeout(focusTimer);
+    };
   }, [open, initialQuery, onClose, runPrompt]);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim() || loading) return;
-    void runPrompt(query);
-  };
-
-  const handleActionClick = (act: CopilotAction) => {
-    onClose();
-    if (act.type === 'open_staff_modal') {
-      window.dispatchEvent(new CustomEvent('taka:open-staff-modal'));
-      return;
-    }
-    if (act.path) navigate(act.path);
-  };
 
   const patchMessageState = (
     msgId: string,
     patch: Pick<ChatMessage, 'actionStatus' | 'actionDoneText'>
   ) => {
     if (!activeThreadId) return;
-    updateAndPersist(prev =>
+    setThreads(prev =>
       prev.map(t =>
         t.id === activeThreadId
           ? {
               ...t,
-              messages: t.messages.map(m => (m.id === msgId ? { ...m, ...patch } : m)),
+              messages: t.messages.map(msg => (msg.id === msgId ? { ...msg, ...patch } : msg)),
             }
           : t
       )
@@ -430,82 +681,21 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
 
   const handleConfirmProposedAction = async (msgId: string, action: CopilotProposedAction) => {
     if (!isOwner) return;
-    const p = action.payload;
-
     if (action.type === 'open_recipe_draft') {
-      const params = new URLSearchParams();
-      if (p.name) params.set('name', String(p.name));
-      if (p.category) params.set('category', String(p.category));
-      if (p.selling_price_idr) params.set('price', String(Number(p.selling_price_idr)));
-      if (p.packaging_cost_idr !== undefined) {
-        params.set('packaging', String(Number(p.packaging_cost_idr)));
-      }
-      if (p.overhead_cost_idr !== undefined) {
-        params.set('overhead', String(Number(p.overhead_cost_idr)));
-      }
-      if (p.target_margin_pct) params.set('target', String(Number(p.target_margin_pct)));
       patchMessageState(msgId, {
         actionStatus: 'done',
-        actionDoneText: `Form resep "${String(p.name ?? 'Baru')}" dibuka.`,
+        actionDoneText: `Form resep "${String(action.payload.name ?? 'Baru')}" dibuka.`,
       });
       onClose();
-      navigate(`/recipes/new?${params.toString()}`);
+      navigate(buildRecipeDraftUrl(action.payload));
       return;
     }
 
     setExecutingMsgId(msgId);
     try {
-      if (action.type === 'create_ingredient') {
-        const unitRaw = String(p.purchase_unit ?? 'kg');
-        const unit: PurchaseUnit = unitRaw === 'L' || unitRaw === 'pcs' ? unitRaw : 'kg';
-        const created = await createIngredient({
-          name: String(p.name ?? '').trim(),
-          purchase_unit: unit,
-          purchase_qty: Number(p.purchase_qty ?? 1),
-          current_price_idr: Math.round(Number(p.current_price_idr ?? 0)),
-          yield_pct: Number(p.yield_pct ?? 85),
-          note: String(p.note ?? 'Ditambahkan lewat Taka Copilot'),
-        });
-        window.dispatchEvent(new CustomEvent('taka:data-mutated'));
-        patchMessageState(msgId, {
-          actionStatus: 'done',
-          actionDoneText: `Bahan "${created.name}" (${formatIDR(created.current_price_idr)}/${created.purchase_unit}) tersimpan ke Daftar Bahan & Riwayat Harga!`,
-        });
-        toast.success(`Bahan "${created.name}" berhasil ditambahkan lewat Taka Copilot.`);
-      } else if (action.type === 'update_ingredient_price') {
-        const ingId = Number(p.ingredient_id);
-        const newPrice = Math.round(Number(p.new_price_idr ?? p.current_price_idr ?? 0));
-        const res = await updateIngredient(ingId, {
-          current_price_idr: newPrice,
-          note: String(p.note ?? 'Diperbarui lewat Taka Copilot'),
-        });
-        window.dispatchEvent(new CustomEvent('taka:data-mutated'));
-        patchMessageState(msgId, {
-          actionStatus: 'done',
-          actionDoneText: `Harga "${res.ingredient.name}" diperbarui ke ${formatIDR(res.ingredient.current_price_idr)}/${res.ingredient.purchase_unit} (tercatat di Riwayat Harga)!`,
-        });
-        toast.success(`Harga "${res.ingredient.name}" diperbarui lewat Taka Copilot.`);
-      } else if (action.type === 'update_recipe_price') {
-        const recId = Number(p.recipe_id);
-        const nextPrice = Math.round(Number(p.selling_price_idr ?? 0));
-        await patchRecipeSellingPrice(recId, nextPrice);
-        window.dispatchEvent(new CustomEvent('taka:data-mutated'));
-        patchMessageState(msgId, {
-          actionStatus: 'done',
-          actionDoneText: `Harga jual "${String(p.recipe_name ?? 'Menu')}" diperbarui ke ${formatIDR(nextPrice)}. Untung & BEP langsung terhitung ulang!`,
-        });
-        toast.success(`Harga jual menu diperbarui ke ${formatIDR(nextPrice)}.`);
-      } else if (action.type === 'update_fixed_cost') {
-        const nextCost = Math.round(Number(p.monthly_fixed_cost_idr ?? 0));
-        await updateWorkspaceSettingsRequest({ monthly_fixed_cost_idr: nextCost });
-        await refreshSession();
-        window.dispatchEvent(new CustomEvent('taka:data-mutated'));
-        patchMessageState(msgId, {
-          actionStatus: 'done',
-          actionDoneText: `Biaya tetap bulanan diubah menjadi ${formatIDR(nextCost)}/bln. Target Balik Modal (BEP) dihitung ulang!`,
-        });
-        toast.success(`Biaya tetap bulanan diubah menjadi ${formatIDR(nextCost)}.`);
-      }
+      const result = await executeOwnerAction(action, refreshSession);
+      patchMessageState(msgId, { actionStatus: 'done', actionDoneText: result.doneText });
+      toast.success(result.toastText);
     } catch (err) {
       toast.error(
         err instanceof ApiError
@@ -517,16 +707,24 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
     }
   };
 
+  const handleActionClick = (act: CopilotAction) => {
+    onClose();
+    if (act.type === 'open_staff_modal') {
+      window.dispatchEvent(new CustomEvent('taka:open-staff-modal'));
+      return;
+    }
+    if (act.path) navigate(act.path);
+  };
+
   const mascotMood: TakaMood = loading
     ? 'thinking'
     : (latestAssistantResp?.mood ?? (isOwner ? 'happy' : 'calm'));
-
   const ctxConfig = getContextPrompts(location.pathname, isOwner);
 
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -536,7 +734,7 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
             if (e.target === e.currentTarget) onClose();
           }}
         >
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             aria-label="Taka Copilot"
@@ -546,364 +744,59 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="flex flex-col w-full max-w-[700px] max-h-[88dvh] rounded-[24px] bg-[var(--card)] text-[var(--foreground)] shadow-[var(--shadow-overlay)] overflow-hidden"
           >
-            {/* Header with live Taka Mascot + Thread Controls */}
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3.5 sm:px-5 py-3 shrink-0">
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <div className="shrink-0">
-                  <TakaMascot3D mood={mascotMood} size={52} />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <h2 className="text-[16px] sm:text-[17px] font-semibold tracking-[-0.02em] text-[var(--foreground)] whitespace-nowrap">
-                      Taka Copilot
-                    </h2>
-                    <span className="max-w-[116px] sm:max-w-none truncate whitespace-nowrap rounded-[6px] bg-[var(--fy-100)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--fy-accent-ink)] shadow-[inset_0_0_0_1px_currentColor]">
-                      {latestAssistantResp?.source === 'gemini' ? (
-                        <>
-                          <span className="sm:hidden">Gemini AI</span>
-                          <span className="hidden sm:inline">
-                            Gemini · {latestAssistantResp.model ?? 'Live'}
-                          </span>
-                        </>
-                      ) : latestAssistantResp?.source === 'groq' ? (
-                        <>
-                          <span className="sm:hidden">Groq AI</span>
-                          <span className="hidden sm:inline">
-                            Groq · {latestAssistantResp.model ?? 'Live'}
-                          </span>
-                        </>
-                      ) : (
-                        ctxConfig.label
-                      )}
-                    </span>
-                    {!isOwner && (
-                      <span className="hidden sm:inline-flex items-center gap-1 rounded-[6px] bg-[var(--muted)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--muted-foreground)] shrink-0">
-                        <ShieldCheck className="h-3 w-3" />
-                        0% Modal
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11.5px] sm:text-[12px] text-[var(--muted-foreground)] mt-0.5 truncate">
-                    {isOwner
-                      ? 'Obrolan nyambung · Kuliner, modal (HPP), simulasi, & input 1-klik.'
-                      : 'Asisten dapur: hitung takaran porsi & SOP masak.'}
-                  </p>
-                </div>
-              </div>
+            <CopilotHeader
+              mascotMood={mascotMood}
+              isOwner={isOwner}
+              latestResp={latestAssistantResp}
+              contextLabel={ctxConfig.label}
+              threadCount={threads.length}
+              historyOpen={historyOpen}
+              onToggleHistory={() => setHistoryOpen(v => !v)}
+              onNewChat={startNewChat}
+              onClose={onClose}
+            />
 
-              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                {threads.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setHistoryOpen(v => !v)}
-                    aria-expanded={historyOpen}
-                    title="Riwayat Obrolan"
-                    className={`inline-flex h-8 sm:h-9 items-center gap-1 rounded-full px-2.5 sm:px-3 text-[12px] font-medium transition-colors cursor-pointer fy-focus-ring ${
-                      historyOpen
-                        ? 'bg-[var(--fy-100)] text-[var(--fy-accent-ink)]'
-                        : 'bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                    }`}
-                  >
-                    <History className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Riwayat</span>
-                    <span className="font-mono text-[11px]">{threads.length}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={startNewChat}
-                  title="Mulai Obrolan Baru"
-                  className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full bg-[var(--muted)] px-2.5 sm:px-3 text-[12px] font-medium text-[var(--foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--fy-accent-ink)] transition-colors cursor-pointer fy-focus-ring"
-                >
-                  <MessageSquarePlus className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Baru</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Tutup Taka Copilot"
-                  className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--foreground)] transition-colors cursor-pointer fy-focus-ring"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Collapsible Conversation History Drawer */}
             <AnimatePresence>
               {historyOpen && threads.length > 0 && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden border-b border-[var(--border)] bg-[var(--muted)]/60 shrink-0"
-                >
-                  <div className="p-3 max-h-[168px] overflow-y-auto space-y-1.5">
-                    <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--fy-faint)]">
-                      Riwayat Percakapan ({threads.length})
-                    </p>
-                    {threads.map(t => {
-                      const isCurrent = t.id === activeThreadId;
-                      return (
-                        <div
-                          key={t.id}
-                          className={`flex items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-[12.5px] transition-colors ${
-                            isCurrent
-                              ? 'bg-[var(--card)] font-semibold text-[var(--foreground)] ring-1 ring-[#1d7347]/30'
-                              : 'hover:bg-[var(--card)]/70 text-[var(--muted-foreground)]'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveThreadId(t.id);
-                              setHistoryOpen(false);
-                            }}
-                            className="flex-1 truncate text-left cursor-pointer"
-                          >
-                            {t.title}
-                            <span className="ml-2 text-[11px] font-normal text-[var(--fy-faint)]">
-                              ({t.messages.length} pesan)
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteThread(t.id)}
-                            aria-label={`Hapus percakapan ${t.title}`}
-                            className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[var(--fy-faint)] hover:bg-[var(--fy-rose-bg)] hover:text-[var(--fy-rose)] transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </motion.div>
+                <CopilotHistoryDrawer
+                  threads={threads}
+                  activeThreadId={activeThreadId}
+                  onSelect={id => {
+                    setActiveThreadId(id);
+                    setHistoryOpen(false);
+                  }}
+                  onDelete={deleteThread}
+                />
               )}
             </AnimatePresence>
 
-            {/* Scrollable Multi-Turn Conversation Feed */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
               {messages.length === 0 && !loading ? (
-                <div className="space-y-4 py-2">
-                  <div className="rounded-[18px] bg-[var(--muted)]/80 p-4 space-y-1.5">
-                    <p className="text-[14px] font-semibold text-[var(--foreground)]">
-                      {isOwner
-                        ? 'Halo! Mau cek untung, simulasi harga, atau minta Taka bantu input data?'
-                        : 'Halo tim dapur! Mau hitung takaran porsi menu apa hari ini?'}
-                    </p>
-                    <p className="text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
-                      {isOwner
-                        ? 'Percakapan di sini nyambung antar-pesan. Kamu bisa tanya dulu menu yang rawan rugi, lalu langsung bilang "ubah harga jualnya jadi 19.500".'
-                        : 'Sebutkan nama menu dan jumlah porsi (misal 10 atau 25 porsi) untuk melihat takaran bersih dan berat mentah gudang.'}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[var(--fy-faint)]">
-                      Saran Cepat · {ctxConfig.label}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {ctxConfig.prompts.map(item => (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => void runPrompt(item)}
-                          className="rounded-full bg-[var(--muted)] px-3.5 py-2 text-[13px] font-medium text-[var(--foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--fy-accent-ink)] transition-colors cursor-pointer fy-focus-ring text-left"
-                        >
-                          {item}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                <CopilotEmptyState
+                  isOwner={isOwner}
+                  contextLabel={ctxConfig.label}
+                  prompts={ctxConfig.prompts}
+                  onSelectPrompt={prompt => void runPrompt(prompt)}
+                />
               ) : (
-                messages.map((msg, idx) => {
-                  const isLatest = idx === messages.length - 1;
-                  if (msg.role === 'user') {
-                    return (
-                      <div key={msg.id} className="flex justify-end">
-                        <div className="max-w-[85%] rounded-[18px] rounded-br-[6px] bg-[#1d7347] px-4 py-2.5 text-[13.5px] leading-relaxed text-white shadow-xs">
-                          {msg.text}
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  const resp = msg.response;
-                  const proposed =
-                    isOwner && msg.actionStatus !== 'dismissed' ? resp?.proposed_action : undefined;
-
-                  return (
-                    <div key={msg.id} className="space-y-3">
-                      {/* Grounded DB Metric Chips */}
-                      {resp?.metrics && resp.metrics.length > 0 && (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                          {resp.metrics.map(m => (
-                            <div
-                              key={m.label}
-                              className={`rounded-[14px] px-3 py-2 num-tabular ${toneBadgeClass(m.tone)}`}
-                            >
-                              <span className="block text-[10.5px] opacity-80">{m.label}</span>
-                              <span className="block text-[14px] font-semibold mt-0.5 truncate">
-                                {m.value}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* 1-Click Confirmation Action Card (OWNER only) */}
-                      {proposed && (
-                        <div className="rounded-[18px] bg-[var(--fy-100)]/65 p-3.5 ring-1 ring-[#1d7347]/30 space-y-3">
-                          <div className="flex items-start gap-2.5">
-                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[#1d7347] text-white">
-                              <Wand2 className="h-4 w-4" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-[13.5px] font-semibold text-[var(--foreground)]">
-                                {proposed.title}
-                              </p>
-                              <p className="text-[12px] text-[var(--muted-foreground)]">
-                                {proposed.summary}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2 rounded-[14px] bg-[var(--card)] p-3 text-[12.5px] num-tabular">
-                            {renderActionDetails(proposed).map(item => (
-                              <div key={item.label} className="min-w-0">
-                                <span className="block text-[10.5px] text-[var(--fy-faint)]">
-                                  {item.label}
-                                </span>
-                                <span className="block font-semibold text-[var(--foreground)] truncate">
-                                  {item.value}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-
-                          {msg.actionStatus === 'done' && msg.actionDoneText ? (
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[#1d7347] px-3.5 py-2.5 text-[12px] font-medium text-white">
-                              <span className="inline-flex items-center gap-2">
-                                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                                <span>{msg.actionDoneText}</span>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onClose();
-                                  navigate(
-                                    proposed.type === 'update_ingredient_price'
-                                      ? '/ledger'
-                                      : proposed.type === 'create_ingredient'
-                                        ? '/ingredients'
-                                        : proposed.type === 'update_recipe_price'
-                                          ? '/recipes'
-                                          : '/dashboard'
-                                  );
-                                }}
-                                className="rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-white/30 transition-colors cursor-pointer"
-                              >
-                                Lihat Data →
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Button
-                                size="sm"
-                                disabled={executingMsgId === msg.id}
-                                onClick={() => void handleConfirmProposedAction(msg.id, proposed)}
-                              >
-                                {executingMsgId === msg.id ? (
-                                  <>
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    Menyimpan...
-                                  </>
-                                ) : proposed.type === 'open_recipe_draft' ? (
-                                  <>
-                                    Buka Form Resep Terisi
-                                    <ArrowUpRight className="h-3.5 w-3.5" />
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                    Konfirmasi &amp; Simpan Sekarang
-                                  </>
-                                )}
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                disabled={executingMsgId === msg.id}
-                                onClick={() =>
-                                  patchMessageState(msg.id, { actionStatus: 'dismissed' })
-                                }
-                              >
-                                Batal
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Assistant Bubble */}
-                      <div className="rounded-[18px] rounded-bl-[6px] bg-[var(--muted)] p-3.5 sm:p-4 space-y-2">
-                        <p className="text-[14px] font-medium leading-[1.55] text-[var(--foreground)]">
-                          {resp?.answer ?? msg.text}
-                        </p>
-                        {resp?.bullets && resp.bullets.length > 0 && (
-                          <ul className="space-y-1.5 text-[12.5px] text-[var(--muted-foreground)] leading-relaxed">
-                            {resp.bullets.map((bullet, bIdx) => (
-                              <li key={bIdx} className="flex items-start gap-2">
-                                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#1d7347] dark:bg-[#7daa8d] shrink-0" />
-                                <span>{bullet}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-
-                      {/* Navigation / Modal Action Pills */}
-                      {resp?.actions && resp.actions.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          {resp.actions.map(act => (
-                            <Button
-                              key={act.label}
-                              variant={
-                                act.type === 'simulate' || act.type === 'open_staff_modal'
-                                  ? 'primary'
-                                  : 'outline'
-                              }
-                              size="sm"
-                              onClick={() => handleActionClick(act)}
-                            >
-                              {act.label}
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            </Button>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Follow-up prompt pills (only under latest message) */}
-                      {isLatest && !loading && resp?.follow_ups && resp.follow_ups.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {resp.follow_ups.map(f => (
-                            <button
-                              key={f}
-                              type="button"
-                              onClick={() => void runPrompt(f)}
-                              className="rounded-full bg-[var(--muted)] px-3 py-1.5 text-[12px] font-medium text-[var(--muted-foreground)] hover:bg-[var(--fy-100)] hover:text-[var(--fy-accent-ink)] transition-colors cursor-pointer"
-                            >
-                              {f}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
+                messages.map((msg, idx) => (
+                  <CopilotMessageItem
+                    key={msg.id}
+                    msg={msg}
+                    isOwner={isOwner}
+                    isLatest={idx === messages.length - 1}
+                    loading={loading}
+                    executingMsgId={executingMsgId}
+                    onConfirmAction={(id, action) => void handleConfirmProposedAction(id, action)}
+                    onDismissAction={id => patchMessageState(id, { actionStatus: 'dismissed' })}
+                    onActionClick={handleActionClick}
+                    onNavigatePath={path => {
+                      onClose();
+                      navigate(path);
+                    }}
+                    onFollowUp={prompt => void runPrompt(prompt)}
+                  />
+                ))
               )}
 
               {loading && (
@@ -916,50 +809,16 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
               <div ref={feedEndRef} />
             </div>
 
-            {/* Sticky Bottom Composer + Guardrail Notice */}
-            <form
-              onSubmit={handleSubmit}
-              className="border-t border-[var(--border)] bg-[var(--muted)]/55 px-3 sm:px-4 py-3 space-y-2 shrink-0"
-            >
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Sparkles className="pointer-events-none absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fy-accent-ink)]" />
-                  <input
-                    ref={inputRef}
-                    type="text"
-                    value={query}
-                    onChange={e => setQuery(e.target.value)}
-                    placeholder={
-                      isOwner
-                        ? 'Tanya Taka atau minta bantu input data...'
-                        : 'Contoh: Takaran 15 porsi Ayam Geprek'
-                    }
-                    className="h-11 w-full min-w-0 rounded-full border-[1.5px] border-[var(--border)] bg-[var(--card)] pl-10 sm:pl-11 pr-3.5 text-[14px] text-[var(--foreground)] placeholder:text-[var(--fy-faint)] outline-none focus-visible:border-[#43865f] focus-visible:shadow-[0_0_0_3px_rgb(67_134_95/0.2)]"
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  size="md"
-                  className="shrink-0 px-3.5 sm:px-5"
-                  disabled={loading || !query.trim()}
-                >
-                  {loading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <span className="hidden sm:inline">Kirim</span>
-                      <Send className="h-3.5 w-3.5" />
-                    </>
-                  )}
-                </Button>
-              </div>
-              <p className="px-2 text-[11px] text-[var(--fy-faint)] flex items-center justify-between gap-2">
-                <span>Khusus topik kuliner, modal (HPP), simulasi harga, &amp; panduan Taka.</span>
-                <span className="hidden sm:inline">Aman · Konfirmasi sebelum simpan</span>
-              </p>
-            </form>
-          </motion.div>
-        </motion.div>
+            <CopilotComposer
+              inputRef={inputRef}
+              query={query}
+              loading={loading}
+              isOwner={isOwner}
+              onChange={setQuery}
+              onSubmit={() => void runPrompt(query)}
+            />
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

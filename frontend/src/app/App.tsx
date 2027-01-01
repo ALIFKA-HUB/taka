@@ -1,5 +1,5 @@
 import { BrowserRouter } from 'react-router-dom';
-import { MotionConfig } from 'motion/react';
+import { domMax, LazyMotion, MotionConfig } from 'motion/react';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/features/auth/hooks/use-auth';
 import { ThemeProvider, useTheme } from '@/hooks/use-theme';
@@ -12,15 +12,17 @@ function ThemedToaster() {
 
 export function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <ThemeProvider>
-        <BrowserRouter>
-          <AuthProvider>
-            <AppRouter />
-            <ThemedToaster />
-          </AuthProvider>
-        </BrowserRouter>
-      </ThemeProvider>
-    </MotionConfig>
+    <LazyMotion features={domMax}>
+      <MotionConfig reducedMotion="user">
+        <ThemeProvider>
+          <BrowserRouter>
+            <AuthProvider>
+              <AppRouter />
+              <ThemedToaster />
+            </AuthProvider>
+          </BrowserRouter>
+        </ThemeProvider>
+      </MotionConfig>
+    </LazyMotion>
   );
 }

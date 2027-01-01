@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import {
   ACESFilmicToneMapping,
   DirectionalLight,
@@ -209,13 +209,13 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
     <>
       <AnimatePresence>
         {status === 'loading' && (
-          <motion.span
+          <m.span
             className="pointer-events-none"
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReduced ? 0 : 0.16 }}
           >
             {children}
-          </motion.span>
+          </m.span>
         )}
       </AnimatePresence>
       <span

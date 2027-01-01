@@ -91,6 +91,14 @@ func (rl *IPRateLimiter) getLimiter(ip string) (*rate.Limiter, bool) {
 // Middleware rejects requests exceeding the token bucket with 429 and Retry-After.
 // Caller must lock router.SetTrustedProxies(...) so X-Forwarded-For cannot be spoofed.
 func (rl *IPRateLimiter) Middleware() gin.HandlerFunc {
+	return rl.MiddlewareWithMessage("Terlalu banyak percobaan login, coba lagi dalam beberapa detik.")
+}
+
+// MiddlewareWithMessage rejects excess requests with a caller-specific Indonesian error message.
+func (rl *IPRateLimiter) MiddlewareWithMessage(message string) gin.HandlerFunc {
+	if message == "" {
+		message = "Terlalu banyak permintaan, coba lagi dalam beberapa detik."
+	}
 	return func(c *gin.Context) {
 		ip := c.ClientIP()
 		lim, ok := rl.getLimiter(ip)
@@ -111,7 +119,7 @@ func (rl *IPRateLimiter) Middleware() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
 				"error": gin.H{
 					"code":    "RATE_LIMITED",
-					"message": "Terlalu banyak percobaan login. Silakan coba beberapa saat lagi.",
+					"message": message,
 				},
 			})
 			return
@@ -127,7 +135,7 @@ func (rl *IPRateLimiter) Middleware() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
 				"error": gin.H{
 					"code":        "RATE_LIMITED",
-					"message":     "Terlalu banyak percobaan login, coba lagi dalam beberapa detik.",
+					"message":     message,
 					"retry_after": waitSec,
 				},
 			})

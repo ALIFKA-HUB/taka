@@ -1,16 +1,5 @@
-import { memo } from 'react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { lazy, memo, Suspense } from 'react';
+import { Skeleton } from '@/components/ui/input';
 import { useTheme } from '@/hooks/use-theme';
 import { formatPct } from '@/lib/format';
 import type { MarginStatus, SimulatedRecipe } from '@/types/api';
@@ -27,34 +16,43 @@ function statusBarColor(status: MarginStatus, isDark: boolean): string {
   }
 }
 
-interface ShockImpactChartProps {
+interface InnerChartProps {
   recipes: SimulatedRecipe[];
+  isDark: boolean;
 }
 
-/**
- * Memoized grouped margin comparison chart calibrated to Botanical Bento light & dark tokens.
- * Keeps `isAnimationActive={false}` so rapid slider drags update at 60fps without jank.
- */
-export const ShockImpactChart = memo(function ShockImpactChart({ recipes }: ShockImpactChartProps) {
-  const { isDark } = useTheme();
+const LazyRechartsBarChart = lazy(async () => {
+  const {
+    Bar,
+    BarChart,
+    CartesianGrid,
+    Cell,
+    Legend,
+    ReferenceLine,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+  } = await import('recharts');
 
-  const chartData = recipes.map(r => ({
-    shortName:
-      r.recipe_name.length > 15 ? `${r.recipe_name.slice(0, 14).trimEnd()}…` : r.recipe_name,
-    fullName: r.recipe_name,
-    base_margin_pct: r.base_margin_pct,
-    sim_margin_pct: r.sim_margin_pct,
-    sim_status: r.sim_status,
-  }));
+  function RechartsShockBarChart({ recipes, isDark }: InnerChartProps) {
+    const chartData = recipes.map(r => ({
+      recipeId: r.recipe_id,
+      shortName:
+        r.recipe_name.length > 15 ? `${r.recipe_name.slice(0, 14).trimEnd()}…` : r.recipe_name,
+      fullName: r.recipe_name,
+      base_margin_pct: r.base_margin_pct,
+      sim_margin_pct: r.sim_margin_pct,
+      sim_status: r.sim_status,
+    }));
 
-  const gridStroke = isDark ? '#243029' : '#e3e7e4';
-  const axisTick = isDark ? '#9ba69f' : '#646d67';
-  const cursorFill = isDark ? 'rgba(125, 170, 141, 0.08)' : '#f5f6f5';
-  const healthyLine = isDark ? '#7daa8d' : '#1d7347';
-  const criticalLine = isDark ? '#f39191' : '#c23b3b';
+    const gridStroke = isDark ? '#243029' : '#e3e7e4';
+    const axisTick = isDark ? '#9ba69f' : '#646d67';
+    const cursorFill = isDark ? 'rgba(125, 170, 141, 0.08)' : '#f5f6f5';
+    const healthyLine = isDark ? '#7daa8d' : '#1d7347';
+    const criticalLine = isDark ? '#f39191' : '#c23b3b';
 
-  return (
-    <div className="h-[270px] w-full">
+    return (
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={chartData}
@@ -128,12 +126,34 @@ export const ShockImpactChart = memo(function ShockImpactChart({ recipes }: Shoc
             maxBarSize={26}
             isAnimationActive={false}
           >
-            {chartData.map((entry, idx) => (
-              <Cell key={idx} fill={statusBarColor(entry.sim_status, isDark)} />
+            {chartData.map(entry => (
+              <Cell key={entry.recipeId} fill={statusBarColor(entry.sim_status, isDark)} />
             ))}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
+    );
+  }
+
+  return { default: RechartsShockBarChart };
+});
+
+interface ShockImpactChartProps {
+  recipes: SimulatedRecipe[];
+}
+
+/**
+ * Memoized grouped margin comparison chart with on-demand Recharts loading
+ * and disabled bar animations so rapid slider drags stay smooth at 60fps.
+ */
+export const ShockImpactChart = memo(function ShockImpactChart({ recipes }: ShockImpactChartProps) {
+  const { isDark } = useTheme();
+
+  return (
+    <div className="h-[270px] w-full">
+      <Suspense fallback={<Skeleton className="h-[270px] w-full" />}>
+        <LazyRechartsBarChart recipes={recipes} isDark={isDark} />
+      </Suspense>
     </div>
   );
 });

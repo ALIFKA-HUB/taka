@@ -26,10 +26,23 @@ func SeedDemoData(ctx context.Context, sqlDB *sql.DB, hashPassword func(string) 
 	const ownerID int64 = 1
 	const staffID int64 = 2
 
+	// Skip re-seeding once the demo workspace has already been initialized so
+	// user/judge edits or renames never collide with explicit seeded primary keys.
+	var demoExists bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM workspaces WHERE id = $1)`, workspaceID).Scan(&demoExists); err != nil {
+		return fmt.Errorf("check demo workspace: %w", err)
+	}
+	if demoExists {
+		if err := syncSequences(ctx, tx); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO workspaces (id, name, monthly_fixed_cost_idr)
 		VALUES ($1, 'TEFA Kuliner & Kedai Nusantara', 4500000)
-		ON CONFLICT (id) DO NOTHING
+		ON CONFLICT DO NOTHING
 	`, workspaceID); err != nil {
 		return fmt.Errorf("seed workspace: %w", err)
 	}
@@ -47,7 +60,7 @@ func SeedDemoData(ctx context.Context, sqlDB *sql.DB, hashPassword func(string) 
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO users (id, workspace_id, name, email, password_hash, role, is_active)
 			VALUES ($1, $2, $3, $4, $5, $6, TRUE)
-			ON CONFLICT (email) DO NOTHING
+			ON CONFLICT DO NOTHING
 		`, u.id, workspaceID, u.name, u.email, pwHash, u.role); err != nil {
 			return fmt.Errorf("seed user %s: %w", u.email, err)
 		}
@@ -75,7 +88,7 @@ func SeedDemoData(ctx context.Context, sqlDB *sql.DB, hashPassword func(string) 
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO ingredients (id, workspace_id, name, purchase_unit, purchase_qty, current_price_idr, yield_pct)
 			VALUES ($1, $2, $3, $4, $5::numeric, $6, $7::numeric)
-			ON CONFLICT (workspace_id, name) DO NOTHING
+			ON CONFLICT DO NOTHING
 		`, ing.id, workspaceID, ing.name, ing.unit, ing.qty, ing.priceIDR, ing.yieldPct); err != nil {
 			return fmt.Errorf("seed ingredient %s: %w", ing.name, err)
 		}
@@ -161,7 +174,7 @@ func SeedDemoData(ctx context.Context, sqlDB *sql.DB, hashPassword func(string) 
 				packaging_cost_idr, overhead_cost_idr, target_margin_pct, kitchen_notes, is_active
 			)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8::numeric, $9, TRUE)
-			ON CONFLICT (workspace_id, name) DO NOTHING
+			ON CONFLICT DO NOTHING
 		`, r.id, workspaceID, r.name, r.category, r.sellingIDR, r.packaging, r.overhead, r.targetPct, r.kitchenNote); err != nil {
 			return fmt.Errorf("seed recipe %s: %w", r.name, err)
 		}
@@ -210,8 +223,19 @@ func SeedDemoData(ctx context.Context, sqlDB *sql.DB, hashPassword func(string) 
 		}
 	}
 
-	// Synchronize BIGSERIAL sequences after explicit-ID inserts so subsequent POST
-	// creates never collide with seeded primary keys.
+	if err := syncSequences(ctx, tx); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit seed tx: %w", err)
+	}
+	return nil
+}
+
+// syncSequences advances BIGSERIAL sequences after explicit-ID inserts so subsequent
+// POST creates never collide with seeded primary keys.
+func syncSequences(ctx context.Context, tx *sql.Tx) error {
 	tables := []string{"workspaces", "users", "ingredients", "recipes", "recipe_items", "ingredient_price_logs"}
 	for _, tbl := range tables {
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf(
@@ -220,10 +244,6 @@ func SeedDemoData(ctx context.Context, sqlDB *sql.DB, hashPassword func(string) 
 		)); err != nil {
 			return fmt.Errorf("sync sequence %s: %w", tbl, err)
 		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit seed tx: %w", err)
 	}
 	return nil
 }

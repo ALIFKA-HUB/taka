@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -384,7 +384,7 @@ export function LoginPage() {
           </span>
         </div>
 
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -438,7 +438,7 @@ export function LoginPage() {
               </p>
             </div>
           </div>
-        </motion.div>
+        </m.div>
 
         <div className="text-[12.5px] text-[#b9d4c3]/80">
           Golang + PostgreSQL Neon · Dual-AI Copilot (Gemini + Groq) · Data Usaha Terisolasi
@@ -469,7 +469,7 @@ export function LoginPage() {
           />
         </div>
 
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
@@ -513,7 +513,7 @@ export function LoginPage() {
 
             <AnimatePresence mode="wait">
               {mode === 'login' ? (
-                <motion.div
+                <m.div
                   key="login-panel"
                   initial={{ opacity: 0, x: -8 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -658,9 +658,9 @@ export function LoginPage() {
                       </span>
                     </button>
                   </div>
-                </motion.div>
+                </m.div>
               ) : (
-                <motion.div
+                <m.div
                   key="register-panel"
                   initial={{ opacity: 0, x: 8 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -711,7 +711,7 @@ export function LoginPage() {
 
                   <AnimatePresence mode="wait">
                     {regStep === 1 && (
-                      <motion.form
+                      <m.form
                         key="reg-step-1"
                         initial={{ opacity: 0, x: 10 }}
                         animate={{ opacity: 1, x: 0 }}
@@ -799,11 +799,11 @@ export function LoginPage() {
                           Lanjut Kenalan
                           <ArrowRight className="h-4 w-4" />
                         </Button>
-                      </motion.form>
+                      </m.form>
                     )}
 
                     {regStep === 2 && (
-                      <motion.form
+                      <m.form
                         key="reg-step-2"
                         initial={{ opacity: 0, x: 10 }}
                         animate={{ opacity: 1, x: 0 }}
@@ -908,11 +908,11 @@ export function LoginPage() {
                             <ArrowRight className="h-4 w-4" />
                           </Button>
                         </div>
-                      </motion.form>
+                      </m.form>
                     )}
 
                     {regStep === 3 && (
-                      <motion.form
+                      <m.form
                         key="reg-step-3"
                         initial={{ opacity: 0, x: 10 }}
                         animate={{ opacity: 1, x: 0 }}
@@ -1022,11 +1022,11 @@ export function LoginPage() {
                             <ArrowRight className="h-4 w-4" />
                           </Button>
                         </div>
-                      </motion.form>
+                      </m.form>
                     )}
 
                     {regStep === 4 && (
-                      <motion.form
+                      <m.form
                         key="reg-step-4"
                         initial={{ opacity: 0, x: 10 }}
                         animate={{ opacity: 1, x: 0 }}
@@ -1173,14 +1173,14 @@ export function LoginPage() {
                             )}
                           </Button>
                         </div>
-                      </motion.form>
+                      </m.form>
                     )}
                   </AnimatePresence>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>
-        </motion.div>
+        </m.div>
 
         <p className="text-center text-[12px] text-[var(--fy-faint)]">
           Taka · Ruang kerja demo &amp; usaha baru terisolasi penuh di PostgreSQL Neon

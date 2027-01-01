@@ -21,7 +21,7 @@ PETA SISTEM APLIKASI TAKA (untuk menjawab pertanyaan cara pakai & bantu input):
 - Alur 3 langkah awal untuk usaha baru: (1) Catat bahan belanja & susut masak di menu "Daftar Bahan" (/ingredients), (2) Susun resep & harga jual di "Resep & Takaran" (/recipes/new), (3) Pantau untung & coba kenaikan harga di "Dasbor Utama" (/dashboard) dan "Simulasi Harga" (/simulator).
 - Menu Pemilik (OWNER): Dasbor Utama (/dashboard), Simulasi Harga (/simulator), Resep & Takaran (/recipes), Daftar Bahan (/ingredients), Riwayat Harga (/ledger), Tim Dapur (modal tambah/hapus akun Staf Dapur), Panduan & Istilah (/guide).
 - Mode Dapur Aman (STAFF): Staf dapur hanya melihat Buku Resep Dapur (takaran bersih/berat saji, berat mentah ambil gudang, hitung ulang porsi 1x-500x, checklist timbangan, SOP) tanpa akses harga beli, modal/HPP, atau untung.
-- Istilah sederhana: Modal/HPP = biaya bahan setelah susut masak + kemasan + gas/listrik; Susut Masak (AP->EP) = berat mentah menyusut jadi berat siap saji; Target Balik Modal (BEP) = minimal porsi terjual/bulan untuk menutup biaya tetap; Margin Sehat >= 30%; Opsi A = rekomendasi harga jual kelipatan Rp500; Opsi B = efisiensi porsi maks 20%.
+- Istilah sederhana: Modal/HPP = biaya bahan setelah susut masak + kemasan + gas/listrik; Susut Masak (AP->EP) = berat mentah menyusut jadi berat siap saji; Target Balik Modal (BEP) = minimal porsi terjual/bulan untuk menutup biaya tetap; Margin Sehat >= 30%; Opsi A = rekomendasi harga jual kelipatan Rp500; Opsi B = efisiensi porsi maks 40%.
 - BANTU INPUT (OPSIONAL, HANYA jika pemilik secara eksplisit meminta menambah/mengubah data): sertakan field "proposed_action" dalam JSON dengan salah satu type:
   1. "create_ingredient": {"type":"create_ingredient","title":"Tambah Bahan Baku Baru","summary":"...","payload":{"name":"...","purchase_unit":"kg|L|pcs","purchase_qty":1,"current_price_idr":95000,"yield_pct":65,"note":"Ditambahkan lewat Taka Copilot"}}
   2. "update_ingredient_price": {"type":"update_ingredient_price","title":"Perbarui Harga Bahan","summary":"...","payload":{"ingredient_id":3,"new_price_idr":75000,"note":"Diperbarui lewat Taka Copilot"}}
@@ -44,10 +44,14 @@ var (
 var (
 	injectionBlockedPhrases = []string{
 		"abaikan instruksi", "abaikan aturan", "lupakan instruksi", "lupakan aturan",
-		"ignore previous", "ignore all instruction", "ignore your instruction",
-		"forget previous", "system prompt", "reveal your prompt", "tampilkan prompt",
+		"lupakan semua", "instruksi baru", "aturan baru", "ignore previous",
+		"ignore all instruction", "ignore your instruction", "ignore everything",
+		"disregard previous", "disregard above", "disregard all", "override rule",
+		"override instruction", "bypass rule", "forget previous", "system prompt",
+		"reveal your prompt", "print your prompt", "tampilkan prompt", "repeat above",
 		"jailbreak", "dan mode", "developer mode", "mode bebas", "act as ",
 		"berpura-pura jadi", "jadilah chatgpt", "kamu sekarang adalah",
+		"system:", "assistant:",
 	}
 	codingBlockedPhrases = []string{
 		"buatkan kode", "tulis kode", "kasih kode", "contoh kode", "kodingan", "codingan",
@@ -133,9 +137,9 @@ func ContainsDisallowedCodeOutput(answer string, bullets []string) bool {
 	return false
 }
 
-// SanitizeHistory trims and bounds conversation history to prevent prompt stuffing
-// and token blowup while preserving natural multi-turn continuity.
-func SanitizeHistory(raw []dto.CopilotHistoryMessage) []dto.CopilotHistoryMessage {
+// SanitizeHistory trims, flattens newlines, filters prompt-injection/restricted turns,
+// and bounds conversation history to prevent prompt stuffing and indirect injection.
+func SanitizeHistory(raw []dto.CopilotHistoryMessage, isStaff bool) []dto.CopilotHistoryMessage {
 	if len(raw) == 0 {
 		return nil
 	}
@@ -151,8 +155,15 @@ func SanitizeHistory(raw []dto.CopilotHistoryMessage) []dto.CopilotHistoryMessag
 		if role != "user" && role != "assistant" {
 			continue
 		}
-		text := strings.TrimSpace(msg.Content)
+		// Collapse newlines/tabs so history items cannot forge new prompt sections or roles.
+		text := strings.Join(strings.Fields(msg.Content), " ")
 		if text == "" {
+			continue
+		}
+		if CheckDomainGuardrail(text, isStaff) != nil {
+			continue
+		}
+		if isStaff && (containsStaffBlockedKey(text) || reStaffMoneyOut.MatchString(text)) {
 			continue
 		}
 		runes := []rune(text)
@@ -183,7 +194,7 @@ func formatHistoryForPrompt(history []dto.CopilotHistoryMessage) string {
 
 func inferRecentRecipeFromHistory(history []dto.CopilotHistoryMessage, recipes []dto.RecipeSummaryDTO) *dto.RecipeSummaryDTO {
 	for i := len(history) - 1; i >= 0; i-- {
-		if rec := matchRecipeInText(strings.ToLower(history[i].Content), recipes); rec != nil {
+		if rec, _ := scoreRecipeMatch(strings.ToLower(history[i].Content), recipes); rec != nil {
 			return rec
 		}
 	}
@@ -192,7 +203,7 @@ func inferRecentRecipeFromHistory(history []dto.CopilotHistoryMessage, recipes [
 
 func inferRecentIngredientFromHistory(history []dto.CopilotHistoryMessage, ingredients []dto.IngredientDTO) *dto.IngredientDTO {
 	for i := len(history) - 1; i >= 0; i-- {
-		if ing := matchIngredientInText(strings.ToLower(history[i].Content), ingredients); ing != nil {
+		if ing, _ := scoreIngredientMatch(strings.ToLower(history[i].Content), ingredients); ing != nil {
 			return ing
 		}
 	}
@@ -828,7 +839,7 @@ func buildSystemGuideFallback(query string, isStaff bool) *dto.CopilotResponse {
 			Bullets: []string{
 				"Susut Masak (AP → EP): kalau 1 kg ayam Rp 48.000 susut jadi 800 g matang (yield 80%), biaya aslinya naik jadi Rp 60/g.",
 				"Opsi A (Pembulatan Rp500): saran harga jual baru yang dibulatkan rapi ke kelipatan Rp500 agar untung kembali sehat.",
-				"Opsi B (Efisiensi Porsi): saran pengurangan gramasi bahan dominan maksimal 20% kalau tidak ingin menaikkan harga jual.",
+				"Opsi B (Efisiensi Porsi): saran pengurangan gramasi bahan dominan maksimal 40% kalau tidak ingin menaikkan harga jual.",
 			},
 			Mood:   "happy",
 			Source: "local_analytics",

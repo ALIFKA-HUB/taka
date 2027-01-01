@@ -33,6 +33,19 @@ var ErrEmailAlreadyRegistered = errors.New("email sudah terdaftar, gunakan email
 // ErrValidation signals user-correctable input errors translated to HTTP 400.
 var ErrValidation = errors.New("input tidak valid")
 
+// ValidationError carries a safe user-facing Indonesian validation message while
+// matching errors.Is(err, ErrValidation) so handlers never leak raw database errors.
+type ValidationError struct {
+	Message string
+}
+
+func (e *ValidationError) Error() string { return e.Message }
+func (e *ValidationError) Unwrap() error { return ErrValidation }
+
+func newValidationError(msg string) error {
+	return &ValidationError{Message: msg}
+}
+
 func isValidEmailFormat(raw string) bool {
 	if raw == "" || len(raw) > 160 || strings.Contains(raw, "..") || strings.ContainsAny(raw, " \t\r\n") {
 		return false
@@ -58,13 +71,13 @@ func isValidEmailFormat(raw string) bool {
 
 func validatePasswordStrength(password string) error {
 	if len([]rune(password)) < 8 {
-		return errors.New("kata sandi minimal 8 karakter")
+		return newValidationError("kata sandi minimal 8 karakter")
 	}
 	if len([]byte(password)) > 72 {
-		return errors.New("kata sandi maksimal 72 karakter")
+		return newValidationError("kata sandi maksimal 72 karakter")
 	}
 	if strings.ContainsAny(password, " \t\r\n") {
-		return errors.New("kata sandi tidak boleh mengandung spasi")
+		return newValidationError("kata sandi tidak boleh mengandung spasi")
 	}
 	var hasLetter, hasDigit bool
 	for _, r := range password {
@@ -75,7 +88,7 @@ func validatePasswordStrength(password string) error {
 		}
 	}
 	if !hasLetter || !hasDigit {
-		return errors.New("kata sandi wajib mengandung kombinasi huruf dan angka")
+		return newValidationError("kata sandi wajib mengandung kombinasi huruf dan angka")
 	}
 	return nil
 }
@@ -181,19 +194,19 @@ func (s *AuthService) Register(
 ) (*dto.RegisterResponse, string, time.Time, error) {
 	wsName := strings.TrimSpace(req.WorkspaceName)
 	if len([]rune(wsName)) < 2 || len([]rune(wsName)) > 120 {
-		return nil, "", time.Time{}, errors.New("nama usaha wajib diisi (2 hingga 120 karakter)")
+		return nil, "", time.Time{}, newValidationError("nama usaha wajib diisi (2 hingga 120 karakter)")
 	}
 	if req.MonthlyFixedCostIDR < 0 || req.MonthlyFixedCostIDR > 1_000_000_000_000 {
-		return nil, "", time.Time{}, errors.New("biaya tetap bulanan harus di antara Rp0 hingga Rp1 triliun")
+		return nil, "", time.Time{}, newValidationError("biaya tetap bulanan harus di antara Rp0 hingga Rp1 triliun")
 	}
 
 	ownerName := strings.TrimSpace(req.OwnerName)
 	if len([]rune(ownerName)) < 2 || len([]rune(ownerName)) > 100 {
-		return nil, "", time.Time{}, errors.New("nama pemilik wajib diisi (2 hingga 100 karakter)")
+		return nil, "", time.Time{}, newValidationError("nama pemilik wajib diisi (2 hingga 100 karakter)")
 	}
 	ownerEmail := NormalizeEmail(req.Email)
 	if !isValidEmailFormat(ownerEmail) {
-		return nil, "", time.Time{}, errors.New("format email pemilik tidak valid")
+		return nil, "", time.Time{}, newValidationError("format email pemilik tidak valid")
 	}
 	if err := validatePasswordStrength(req.Password); err != nil {
 		return nil, "", time.Time{}, err
@@ -206,16 +219,16 @@ func (s *AuthService) Register(
 	var staffHash string
 	if hasAnyStaffInput {
 		if len([]rune(staffName)) < 2 || len([]rune(staffName)) > 100 {
-			return nil, "", time.Time{}, errors.New("nama staf dapur wajib diisi (2 hingga 100 karakter)")
+			return nil, "", time.Time{}, newValidationError("nama staf dapur wajib diisi (2 hingga 100 karakter)")
 		}
 		if !isValidEmailFormat(staffEmail) {
-			return nil, "", time.Time{}, errors.New("format email staf dapur tidak valid")
+			return nil, "", time.Time{}, newValidationError("format email staf dapur tidak valid")
 		}
 		if staffEmail == ownerEmail {
-			return nil, "", time.Time{}, errors.New("email staf dapur harus berbeda dengan email pemilik")
+			return nil, "", time.Time{}, newValidationError("email staf dapur harus berbeda dengan email pemilik")
 		}
 		if err := validatePasswordStrength(staffPassword); err != nil {
-			return nil, "", time.Time{}, errors.New("kata sandi staf dapur: " + err.Error())
+			return nil, "", time.Time{}, newValidationError("kata sandi staf dapur: " + err.Error())
 		}
 		var err error
 		staffHash, err = s.hasher.Hash(staffPassword)
@@ -235,10 +248,6 @@ func (s *AuthService) Register(
 	}
 	expiresAt := time.Now().UTC().Add(SessionAbsoluteTTL)
 
-	if oldCookieToken != "" {
-		_ = s.repo.DeleteSessionByHash(ctx, HashToken(oldCookieToken))
-	}
-
 	owner, ws, staffCreated, err := s.repo.CreateWorkspaceWithOwner(ctx, repository.CreateWorkspaceAccountParams{
 		WorkspaceName:       wsName,
 		MonthlyFixedCostIDR: req.MonthlyFixedCostIDR,
@@ -256,6 +265,11 @@ func (s *AuthService) Register(
 			return nil, "", time.Time{}, ErrEmailAlreadyRegistered
 		}
 		return nil, "", time.Time{}, err
+	}
+
+	// Revoke any previous session only after the new workspace transaction commits.
+	if oldCookieToken != "" {
+		_ = s.repo.DeleteSessionByHash(ctx, HashToken(oldCookieToken))
 	}
 
 	me := buildAuthMeResponse(owner.ID, owner.Name, owner.Email, owner.Role, ws.ID, ws.Name, ws.MonthlyFixedCostIDR)
@@ -290,11 +304,11 @@ func (s *AuthService) ListStaff(ctx context.Context, workspaceID int64) ([]dto.S
 func (s *AuthService) CreateStaff(ctx context.Context, workspaceID int64, req dto.CreateStaffRequest) (*dto.StaffMemberDTO, error) {
 	name := strings.TrimSpace(req.Name)
 	if len([]rune(name)) < 2 || len([]rune(name)) > 100 {
-		return nil, errors.New("nama staf dapur wajib diisi (2 hingga 100 karakter)")
+		return nil, newValidationError("nama staf dapur wajib diisi (2 hingga 100 karakter)")
 	}
 	email := NormalizeEmail(req.Email)
 	if !isValidEmailFormat(email) {
-		return nil, errors.New("format email staf dapur tidak valid")
+		return nil, newValidationError("format email staf dapur tidak valid")
 	}
 	if err := validatePasswordStrength(req.Password); err != nil {
 		return nil, err
@@ -325,7 +339,7 @@ func (s *AuthService) CreateStaff(ctx context.Context, workspaceID int64, req dt
 // DeleteStaff removes a kitchen STAFF account belonging to workspaceID.
 func (s *AuthService) DeleteStaff(ctx context.Context, workspaceID, staffID int64) error {
 	if staffID <= 0 {
-		return errors.New("ID staf tidak valid")
+		return newValidationError("ID staf tidak valid")
 	}
 	return s.repo.DeleteStaffUser(ctx, workspaceID, staffID)
 }
@@ -377,18 +391,18 @@ func (s *AuthService) UpdateWorkspaceSettings(ctx context.Context, workspaceID i
 	var cleanName *string
 	if req.Name != nil {
 		trimmed := strings.TrimSpace(*req.Name)
-		if trimmed == "" || len(trimmed) > 120 {
-			return nil, errors.New("nama usaha harus 1 hingga 120 karakter")
+		if trimmed == "" || len([]rune(trimmed)) > 120 {
+			return nil, newValidationError("nama usaha harus 1 hingga 120 karakter")
 		}
 		cleanName = &trimmed
 	}
 	if req.MonthlyFixedCostIDR != nil {
 		if *req.MonthlyFixedCostIDR < 0 || *req.MonthlyFixedCostIDR > 1_000_000_000_000 {
-			return nil, errors.New("biaya tetap bulanan harus di antara Rp0 hingga Rp1 triliun")
+			return nil, newValidationError("biaya tetap bulanan harus di antara Rp0 hingga Rp1 triliun")
 		}
 	}
 	if cleanName == nil && req.MonthlyFixedCostIDR == nil {
-		return nil, errors.New("minimal satu field pengaturan harus dikirim")
+		return nil, newValidationError("minimal satu field pengaturan harus dikirim")
 	}
 
 	ws, err := s.repo.UpdateWorkspaceSettings(ctx, workspaceID, cleanName, req.MonthlyFixedCostIDR)

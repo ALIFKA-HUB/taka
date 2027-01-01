@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import takaAppIcon from '@/assets/brand/taka-app-icon.png';
 import takaAlertImg from '@/assets/mascot/taka-alert.jpg';
 import takaHappyImg from '@/assets/mascot/taka-happy.jpg';
@@ -77,6 +77,15 @@ const IDLE = {
   panic: { rotate: [0, -5, 4, -3, 2, 0, 0], duration: 1.15 },
 };
 
+function getMascotRingClass(mood: TakaMood, onDark: boolean): string {
+  if (onDark) return 'ring-[1.5px] ring-[#b9e6cb]/45 shadow-[0_6px_16px_-6px_rgb(0_0_0/0.55)]';
+  if (mood === 'panic')
+    return 'ring-[1.5px] ring-[var(--fy-rose)]/65 shadow-[0_6px_16px_-8px_rgb(194_59_59/0.35)]';
+  if (mood === 'alert')
+    return 'ring-[1.5px] ring-[var(--fy-amber)]/65 shadow-[0_6px_16px_-8px_rgb(176_109_10/0.3)]';
+  return 'ring-[1.5px] ring-[#1d7347]/20 dark:ring-[#7daa8d]/35 shadow-[0_6px_16px_-8px_rgb(19_26_21/0.18)]';
+}
+
 export function TakaMascot({
   mood = 'happy',
   size = 48,
@@ -89,17 +98,18 @@ export function TakaMascot({
   const clipId = useId();
   const src = MOOD_IMAGES[mood];
   const { rotate, duration } = IDLE[mood];
-
-  const ringClass = onDark
-    ? 'ring-[1.5px] ring-[#b9e6cb]/45 shadow-[0_6px_16px_-6px_rgb(0_0_0/0.55)]'
-    : mood === 'panic'
-      ? 'ring-[1.5px] ring-[var(--fy-rose)]/65 shadow-[0_6px_16px_-8px_rgb(194_59_59/0.35)]'
-      : mood === 'alert'
-        ? 'ring-[1.5px] ring-[var(--fy-amber)]/65 shadow-[0_6px_16px_-8px_rgb(176_109_10/0.3)]'
-        : 'ring-[1.5px] ring-[#1d7347]/20 dark:ring-[#7daa8d]/35 shadow-[0_6px_16px_-8px_rgb(19_26_21/0.18)]';
+  const outlinePath = SCALE_OUTLINE[mood === 'calm' ? 'happy' : mood];
+  const interactive = !prefersReduced && !frameless;
+  const frameClass = frameless
+    ? undefined
+    : cn(
+        'overflow-hidden rounded-[28%]',
+        onDark ? 'bg-[#0d3521]' : 'bg-[#e6efe9] dark:bg-[#102b1d]',
+        getMascotRingClass(mood, onDark)
+      );
 
   return (
-    <motion.span
+    <m.span
       style={{ width: size, height: size }}
       animate={
         prefersReduced
@@ -114,23 +124,15 @@ export function TakaMascot({
       <svg width="0" height="0" className="absolute" aria-hidden="true">
         <clipPath id={clipId} clipPathUnits="objectBoundingBox" transform="scale(0.00260417)">
           <path d="M185 123L184 71Q184 64 192 64Q201 64 199 73L200 123C250 147 317 265 243 306Q255 331 229 327Q212 328 210 316H174Q170 331 143 327Q132 326 141 307C67 265 134 147 185 123Z" />
-          <path d={SCALE_OUTLINE[mood === 'calm' ? 'happy' : mood]} />
+          <path d={outlinePath} />
         </clipPath>
       </svg>
-      <motion.span
+      <m.span
         tabIndex={frameless ? undefined : -1}
-        whileHover={prefersReduced || frameless ? undefined : { scale: 1.1, rotate: -6 }}
-        whileTap={prefersReduced || frameless ? undefined : { scaleX: 1.06, scaleY: 0.86 }}
+        whileHover={interactive ? { scale: 1.1, rotate: -6 } : undefined}
+        whileTap={interactive ? { scaleX: 1.06, scaleY: 0.86 } : undefined}
         transition={{ type: 'spring', stiffness: 420, damping: 18 }}
-        className={cn(
-          'block size-full',
-          !frameless &&
-            cn(
-              'overflow-hidden rounded-[28%]',
-              onDark ? 'bg-[#0d3521]' : 'bg-[#e6efe9] dark:bg-[#102b1d]'
-            ),
-          !frameless && ringClass
-        )}
+        className={cn('block size-full', frameClass)}
       >
         <img
           src={src}
@@ -141,7 +143,7 @@ export function TakaMascot({
           style={{ clipPath: `url(#${clipId})` }}
           className={cn('size-full object-cover', frameless ? 'scale-[1.24]' : 'scale-[1.18]')}
         />
-      </motion.span>
-    </motion.span>
+      </m.span>
+    </m.span>
   );
 }

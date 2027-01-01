@@ -7,7 +7,6 @@ import (
 
 	"takarmargin/internal/middleware"
 	"takarmargin/internal/model"
-	"takarmargin/internal/service"
 )
 
 // RouterDeps bundles handlers and middleware configuration for Gin route registration.
@@ -17,7 +16,7 @@ type RouterDeps struct {
 	TrustedProxies []string
 	LoginLimiter   *middleware.IPRateLimiter
 	AILimiter      *middleware.IPRateLimiter
-	AuthService    *service.AuthService
+	AuthService    middleware.SessionAuthenticator
 	AuthHandler    *AuthHandler
 	IngHandler     *IngredientHandler
 	RecipeHandler  *RecipeHandler
@@ -65,7 +64,7 @@ func NewRouter(d RouterDeps) (*gin.Engine, error) {
 			authed.GET("/staff/recipes", middleware.RequireRole(model.RoleStaff, model.RoleOwner), d.RecipeHandler.ListStaff)
 			if d.CopilotHandler != nil {
 				if d.AILimiter != nil {
-					authed.POST("/ai/copilot", d.AILimiter.Middleware(), d.CopilotHandler.Ask)
+					authed.POST("/ai/copilot", d.AILimiter.MiddlewareWithMessage("Terlalu banyak permintaan ke Taka Copilot, coba lagi dalam beberapa detik."), d.CopilotHandler.Ask)
 				} else {
 					authed.POST("/ai/copilot", d.CopilotHandler.Ask)
 				}
@@ -98,7 +97,7 @@ func NewRouter(d RouterDeps) (*gin.Engine, error) {
 				owner.GET("/analytics/sensitivity", d.SimHandler.Sensitivity)
 				if d.CopilotHandler != nil {
 					if d.AILimiter != nil {
-						owner.POST("/ai/estimate-yield", d.AILimiter.Middleware(), d.CopilotHandler.EstimateYield)
+						owner.POST("/ai/estimate-yield", d.AILimiter.MiddlewareWithMessage("Terlalu banyak permintaan estimasi rendemen, coba lagi dalam beberapa detik."), d.CopilotHandler.EstimateYield)
 					} else {
 						owner.POST("/ai/estimate-yield", d.CopilotHandler.EstimateYield)
 					}

@@ -1,5 +1,5 @@
 import { useId, useRef } from 'react';
-import { motion, useInView, useReducedMotion } from 'motion/react';
+import { m, useInView, useReducedMotion } from 'motion/react';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -8,6 +8,42 @@ interface SemiRingGaugeProps {
   warningCount: number;
   criticalCount: number;
   subtitle?: string;
+}
+
+interface GaugeArcProps {
+  pct: number;
+  offset: number;
+  stroke: string;
+  delay: number;
+  duration: number;
+  shouldDraw: boolean;
+  prefersReduced: boolean;
+}
+
+function GaugeArc({
+  pct,
+  offset,
+  stroke,
+  delay,
+  duration,
+  shouldDraw,
+  prefersReduced,
+}: GaugeArcProps) {
+  if (pct <= 0) return null;
+  return (
+    <m.path
+      d="M32 120a98 98 0 0 1 196 0"
+      pathLength={100}
+      fill="none"
+      stroke={stroke}
+      strokeWidth={44}
+      strokeLinecap="round"
+      strokeDashoffset={offset}
+      initial={prefersReduced ? false : { strokeDasharray: '0 100' }}
+      animate={{ strokeDasharray: shouldDraw ? `${pct} 100` : '0 100' }}
+      transition={{ duration, delay, ease: [0.22, 1, 0.36, 1] }}
+    />
+  );
 }
 
 /**
@@ -22,7 +58,7 @@ export function SemiRingGauge({
 }: SemiRingGaugeProps) {
   const patternId = useId().replace(/:/g, '');
   const { isDark } = useTheme();
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = Boolean(useReducedMotion());
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const inView = useInView(wrapRef, { once: true, amount: 0.3 });
 
@@ -35,7 +71,6 @@ export function SemiRingGauge({
   const trackColor = isDark ? '#111712' : '#f5f6f5';
   const hatchBg = isDark ? '#172019' : '#fdfdfc';
   const hatchStroke = isDark ? '#5f6d65' : '#8d9a92';
-
   const shouldDraw = prefersReduced || inView;
 
   return (
@@ -48,7 +83,6 @@ export function SemiRingGauge({
               <path d="M-2 2l4-4M0 8l8-8M6 10l4-4" stroke={hatchStroke} strokeWidth="2" />
             </pattern>
           </defs>
-          {/* Quiet recessed base track */}
           <path
             d="M32 120a98 98 0 0 1 196 0"
             pathLength={100}
@@ -57,51 +91,33 @@ export function SemiRingGauge({
             strokeWidth={44}
             strokeLinecap="round"
           />
-          {/* Kritis / Rugi hatched segment */}
-          {criticalPct > 0 && (
-            <motion.path
-              d="M32 120a98 98 0 0 1 196 0"
-              pathLength={100}
-              fill="none"
-              stroke={`url(#${patternId})`}
-              strokeWidth={44}
-              strokeLinecap="round"
-              strokeDashoffset={-(healthyPct + warningPct)}
-              initial={prefersReduced ? false : { strokeDasharray: '0 100' }}
-              animate={{ strokeDasharray: shouldDraw ? `${criticalPct} 100` : '0 100' }}
-              transition={{ duration: 0.72, delay: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            />
-          )}
-          {/* Waspada deep pine / sage segment */}
-          {warningPct > 0 && (
-            <motion.path
-              d="M32 120a98 98 0 0 1 196 0"
-              pathLength={100}
-              fill="none"
-              stroke={warningColor}
-              strokeWidth={44}
-              strokeLinecap="round"
-              strokeDashoffset={-healthyPct}
-              initial={prefersReduced ? false : { strokeDasharray: '0 100' }}
-              animate={{ strokeDasharray: shouldDraw ? `${warningPct} 100` : '0 100' }}
-              transition={{ duration: 0.78, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            />
-          )}
-          {/* Sehat forest segment */}
-          {healthyPct > 0 && (
-            <motion.path
-              d="M32 120a98 98 0 0 1 196 0"
-              pathLength={100}
-              fill="none"
-              stroke="#1d7347"
-              strokeWidth={44}
-              strokeLinecap="round"
-              strokeDashoffset={0}
-              initial={prefersReduced ? false : { strokeDasharray: '0 100' }}
-              animate={{ strokeDasharray: shouldDraw ? `${healthyPct} 100` : '0 100' }}
-              transition={{ duration: 0.85, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
-            />
-          )}
+          <GaugeArc
+            pct={criticalPct}
+            offset={-(healthyPct + warningPct)}
+            stroke={`url(#${patternId})`}
+            delay={0.24}
+            duration={0.72}
+            shouldDraw={shouldDraw}
+            prefersReduced={prefersReduced}
+          />
+          <GaugeArc
+            pct={warningPct}
+            offset={-healthyPct}
+            stroke={warningColor}
+            delay={0.14}
+            duration={0.78}
+            shouldDraw={shouldDraw}
+            prefersReduced={prefersReduced}
+          />
+          <GaugeArc
+            pct={healthyPct}
+            offset={0}
+            stroke="#1d7347"
+            delay={0.04}
+            duration={0.85}
+            shouldDraw={shouldDraw}
+            prefersReduced={prefersReduced}
+          />
         </svg>
 
         <div className="absolute inset-x-0 bottom-0.5 grid justify-items-center">

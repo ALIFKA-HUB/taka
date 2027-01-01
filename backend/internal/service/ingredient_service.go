@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"errors"
+	"math"
 	"strings"
 
 	"github.com/shopspring/decimal"
@@ -12,7 +12,14 @@ import (
 	"takarmargin/internal/repository"
 )
 
-const maxAmountIDR int64 = 1_000_000_000_000
+const (
+	maxAmountIDR   int64   = 1_000_000_000_000
+	maxQuantityVal float64 = 100_000
+)
+
+func isFiniteFloat(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
 
 // IngredientService validates culinary master ingredients and computes AP/EP metrics.
 type IngredientService struct {
@@ -45,8 +52,11 @@ func (s *IngredientService) List(ctx context.Context, workspaceID int64, search 
 // Create validates and inserts a new ingredient alongside its initial Price Ledger log.
 func (s *IngredientService) Create(ctx context.Context, workspaceID, userID int64, req dto.CreateIngredientRequest) (*dto.IngredientDTO, error) {
 	name := strings.TrimSpace(req.Name)
-	if name == "" || len(name) > 120 {
-		return nil, errors.New("nama bahan wajib diisi (maksimal 120 karakter)")
+	if name == "" || len([]rune(name)) > 120 {
+		return nil, newValidationError("nama bahan wajib diisi (maksimal 120 karakter)")
+	}
+	if len([]rune(strings.TrimSpace(req.Note))) > 255 {
+		return nil, newValidationError("catatan bahan maksimal 255 karakter")
 	}
 	if _, _, err := BaseUnitAndFactor(req.PurchaseUnit); err != nil {
 		return nil, err
@@ -54,9 +64,12 @@ func (s *IngredientService) Create(ctx context.Context, workspaceID, userID int6
 	if req.CurrentPriceIDR <= 0 || req.CurrentPriceIDR > maxAmountIDR {
 		return nil, ErrInvalidAmount
 	}
-	qty := decimal.NewFromFloat(req.PurchaseQty)
-	if !qty.GreaterThan(decZero) {
+	if !isFiniteFloat(req.PurchaseQty) || req.PurchaseQty <= 0 || req.PurchaseQty > maxQuantityVal {
 		return nil, ErrInvalidAmount
+	}
+	qty := decimal.NewFromFloat(req.PurchaseQty)
+	if !isFiniteFloat(req.YieldPct) {
+		return nil, ErrInvalidYield
 	}
 	yield := decimal.NewFromFloat(req.YieldPct)
 	if !yield.GreaterThan(decZero) || yield.GreaterThan(decHundred) {
@@ -69,7 +82,7 @@ func (s *IngredientService) Create(ctx context.Context, workspaceID, userID int6
 		PurchaseQty:     qty,
 		CurrentPriceIDR: req.CurrentPriceIDR,
 		YieldPct:        yield,
-	}, req.Note)
+	}, strings.TrimSpace(req.Note))
 	if err != nil {
 		return nil, err
 	}
@@ -86,10 +99,13 @@ func (s *IngredientService) Update(ctx context.Context, workspaceID, ingredientI
 	var cleanName *string
 	if req.Name != nil {
 		t := strings.TrimSpace(*req.Name)
-		if t == "" || len(t) > 120 {
-			return nil, errors.New("nama bahan wajib diisi (maksimal 120 karakter)")
+		if t == "" || len([]rune(t)) > 120 {
+			return nil, newValidationError("nama bahan wajib diisi (maksimal 120 karakter)")
 		}
 		cleanName = &t
+	}
+	if len([]rune(strings.TrimSpace(req.Note))) > 255 {
+		return nil, newValidationError("catatan bahan maksimal 255 karakter")
 	}
 	if req.PurchaseUnit != nil {
 		if _, _, err := BaseUnitAndFactor(*req.PurchaseUnit); err != nil {
@@ -98,10 +114,10 @@ func (s *IngredientService) Update(ctx context.Context, workspaceID, ingredientI
 	}
 	var qtyDec *decimal.Decimal
 	if req.PurchaseQty != nil {
-		q := decimal.NewFromFloat(*req.PurchaseQty)
-		if !q.GreaterThan(decZero) {
+		if !isFiniteFloat(*req.PurchaseQty) || *req.PurchaseQty <= 0 || *req.PurchaseQty > maxQuantityVal {
 			return nil, ErrInvalidAmount
 		}
+		q := decimal.NewFromFloat(*req.PurchaseQty)
 		qtyDec = &q
 	}
 	if req.CurrentPriceIDR != nil {
@@ -111,6 +127,9 @@ func (s *IngredientService) Update(ctx context.Context, workspaceID, ingredientI
 	}
 	var yieldDec *decimal.Decimal
 	if req.YieldPct != nil {
+		if !isFiniteFloat(*req.YieldPct) {
+			return nil, ErrInvalidYield
+		}
 		y := decimal.NewFromFloat(*req.YieldPct)
 		if !y.GreaterThan(decZero) || y.GreaterThan(decHundred) {
 			return nil, ErrInvalidYield
@@ -120,7 +139,7 @@ func (s *IngredientService) Update(ctx context.Context, workspaceID, ingredientI
 
 	updated, logged, err := s.repo.UpdateWithPriceLog(
 		ctx, workspaceID, ingredientID, userID,
-		cleanName, req.PurchaseUnit, qtyDec, req.CurrentPriceIDR, yieldDec, req.Note,
+		cleanName, req.PurchaseUnit, qtyDec, req.CurrentPriceIDR, yieldDec, strings.TrimSpace(req.Note),
 	)
 	if err != nil {
 		return nil, err

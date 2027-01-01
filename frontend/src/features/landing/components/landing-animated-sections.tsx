@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
   Calculator,
@@ -137,20 +137,20 @@ export function PainScatterSection() {
         title={headline.split(' ').map((word, i) => (
           <span key={word}>
             {i > 0 && ' '}
-            <motion.span
+            <m.span
               className="-mb-[0.15em] inline-block overflow-hidden pb-[0.15em] align-bottom"
               initial={reduce ? false : 'hidden'}
               whileInView="visible"
               viewport={{ once: true }}
             >
-              <motion.span
+              <m.span
                 className="inline-block"
                 variants={{ hidden: { y: '105%' }, visible: { y: '0%' } }}
                 transition={{ ease, duration: reduce ? 0 : 0.55, delay: reduce ? 0 : i * 0.04 }}
               >
                 {word}
-              </motion.span>
-            </motion.span>
+              </m.span>
+            </m.span>
           </span>
         ))}
       >
@@ -159,7 +159,7 @@ export function PainScatterSection() {
       </Intro>
       <ul className="mx-auto flex max-w-[1200px] flex-wrap justify-center gap-3 md:gap-x-5 md:gap-y-7 md:py-5">
         {pains.map(({ text, icon: Icon, tilt }, i) => (
-          <motion.li
+          <m.li
             key={tilt + i}
             initial={reduce ? false : { y: 16, opacity: 0 }}
             whileInView={{ y: 0, opacity: 1 }}
@@ -179,7 +179,7 @@ export function PainScatterSection() {
               </span>
               <span>{text}</span>
             </div>
-          </motion.li>
+          </m.li>
         ))}
       </ul>
     </section>
@@ -197,7 +197,7 @@ function FlowPath({ d }: { d: string }) {
         opacity=".17"
         vectorEffect="non-scaling-stroke"
       />
-      <motion.path
+      <m.path
         d={d}
         stroke="currentColor"
         strokeWidth="2"
@@ -222,7 +222,7 @@ function FlowPath({ d }: { d: string }) {
 function YieldStage() {
   const reduce = useReducedMotion();
   return (
-    <motion.div
+    <m.div
       initial="idle"
       whileInView="scanning"
       className={cn(
@@ -251,7 +251,7 @@ function YieldStage() {
         <span className={cn(mint, 'rounded-lg px-2 py-1')}>Rp 60/g</span>
       </div>
       {!reduce && (
-        <motion.div
+        <m.div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_60%,rgba(8,163,91,0.2))] border-b-2 border-[#08a35b]"
           variants={{
@@ -263,7 +263,7 @@ function YieldStage() {
           }}
         />
       )}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -353,7 +353,7 @@ function CopilotStage() {
           </kbd>
         </div>
         <div aria-live="polite" aria-atomic="true">
-          <motion.div
+          <m.div
             key={index}
             initial={reduce ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
@@ -375,7 +375,7 @@ function CopilotStage() {
                 </span>
               ))}
             </div>
-          </motion.div>
+          </m.div>
         </div>
       </div>
       <div
@@ -427,7 +427,7 @@ function KitchenStage() {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <span className={cn(muted, 'text-xs font-medium')}>Ayam mentah</span>
         <output aria-live="polite" className="font-mono text-[22px] font-medium tracking-[-0.04em]">
-          <motion.span
+          <m.span
             key={batch}
             className="inline-block"
             initial={reduce ? false : { opacity: 0, y: 4 }}
@@ -435,7 +435,7 @@ function KitchenStage() {
             transition={{ duration: reduce ? 0 : 0.18, ease }}
           >
             {formatInt(batch * 150)}g
-          </motion.span>
+          </m.span>
         </output>
       </div>
       <div

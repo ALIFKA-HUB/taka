@@ -21,7 +21,6 @@ interface TakaMascot3DProps {
   label?: string;
   trackWindowPointer?: boolean;
   onClick?: () => void;
-  onTrick?: (trick: TakaTrick) => void;
   trickSignal?: { id: number; trick?: TakaTrick } | null;
   children?: ReactNode;
 }
@@ -34,7 +33,6 @@ export function TakaMascot3D({
   label = 'Ajak Taka melompat',
   trackWindowPointer = false,
   onClick,
-  onTrick,
   trickSignal,
   children,
 }: TakaMascot3DProps) {
@@ -43,9 +41,8 @@ export function TakaMascot3D({
   useEffect(() => {
     if (!trickSignal || !(trickSignal.id > lastSignal.current)) return;
     lastSignal.current = trickSignal.id;
-    const trick = interaction.playTrick(trickSignal.trick);
-    onTrick?.(trick);
-  }, [interaction, onTrick, trickSignal]);
+    interaction.playTrick(trickSignal.trick);
+  }, [interaction, trickSignal]);
 
   const press = useRef<{ id: number; x: number; y: number } | null>(null);
   const dragged = useRef(false);
@@ -83,8 +80,7 @@ export function TakaMascot3D({
       }}
       onClick={event => {
         if (event.detail && dragged.current) return;
-        const trick = interaction.playTrick();
-        onTrick?.(trick);
+        interaction.playTrick();
         onClick?.();
       }}
     >

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/hooks/use-theme';
 import { cn } from '@/lib/utils';
@@ -32,7 +32,7 @@ export function ThemeToggleButton({ className, iconClassName }: ThemeToggleButto
         className
       )}
     >
-      <motion.span
+      <m.span
         key={isDark ? 'sun' : 'moon'}
         initial={interactedRef.current ? { rotate: isDark ? -65 : 65, scale: 0.72 } : false}
         animate={{ rotate: 0, scale: 1 }}
@@ -44,7 +44,7 @@ export function ThemeToggleButton({ className, iconClassName }: ThemeToggleButto
         ) : (
           <Moon className={cn('h-[19px] w-[19px]', iconClassName)} strokeWidth={1.8} />
         )}
-      </motion.span>
+      </m.span>
     </button>
   );
 }

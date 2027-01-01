@@ -1,3 +1,5 @@
+import type { MarginStatus } from '@/types/api';
+
 const idrFormatter = new Intl.NumberFormat('id-ID', {
   maximumFractionDigits: 0,
 });
@@ -46,15 +48,26 @@ export function formatUnitCost(value: number, unit: string): string {
   return `Rp ${decimalFormatter.format(value)}/${unit}`;
 }
 
+const dateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 /** Formats ISO timestamps into concise Indonesian date-time strings. */
 export function formatDateTimeID(iso: string): string {
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return iso;
-  return new Intl.DateTimeFormat('id-ID', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(dt);
+  return dateTimeFormatter.format(dt);
+}
+
+/** Classifies gross margin percentage into the 4 canonical business health bands. */
+export function classifyMarginStatus(marginPct: number): MarginStatus {
+  const rounded = Math.round(marginPct * 100) / 100;
+  if (rounded <= 0) return 'RUGI';
+  if (rounded < 15) return 'KRITIS';
+  if (rounded < 30) return 'WASPADA';
+  return 'SEHAT';
 }

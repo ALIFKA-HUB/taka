@@ -19,7 +19,6 @@ import (
 // Domain sentinel errors translated cleanly by HTTP handlers.
 var (
 	ErrNotFound   = errors.New("resource not found")
-	ErrInUse      = errors.New("resource is referenced by active records")
 	ErrEmailTaken = errors.New("email sudah terdaftar")
 )
 
@@ -30,6 +29,15 @@ type IngredientInUseError struct {
 
 func (e *IngredientInUseError) Error() string {
 	return "bahan baku masih digunakan oleh resep aktif"
+}
+
+// IngredientUnitInUseError blocks purchase_unit changes when recipes already reference the ingredient.
+type IngredientUnitInUseError struct {
+	RecipeNames []string
+}
+
+func (e *IngredientUnitInUseError) Error() string {
+	return "satuan beli bahan tidak dapat diubah karena masih digunakan oleh resep aktif"
 }
 
 // withReadRetry absorbs transient Neon Serverless cold-start connection drops on

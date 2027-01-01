@@ -109,18 +109,29 @@ func (r *IngredientRepository) UpdateWithPriceLog(
 	defer func() { _ = tx.Rollback() }()
 
 	var oldPrice int64
+	var oldUnit string
 	err = tx.QueryRowContext(ctx, `
-		SELECT current_price_idr
+		SELECT current_price_idr, purchase_unit
 		FROM ingredients
 		WHERE id = $1 AND workspace_id = $2
 		ORDER BY id ASC
 		FOR UPDATE
-	`, ingredientID, workspaceID).Scan(&oldPrice)
+	`, ingredientID, workspaceID).Scan(&oldPrice, &oldUnit)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, ErrNotFound
 	}
 	if err != nil {
 		return nil, false, fmt.Errorf("lock ingredient row: %w", err)
+	}
+
+	if purchaseUnit != nil && *purchaseUnit != oldUnit {
+		usedBy, err := listRecipesUsingIngredientTx(ctx, tx, workspaceID, ingredientID)
+		if err != nil {
+			return nil, false, fmt.Errorf("check ingredient recipes: %w", err)
+		}
+		if len(usedBy) > 0 {
+			return nil, false, &IngredientUnitInUseError{RecipeNames: usedBy}
+		}
 	}
 
 	effectiveNewPrice := oldPrice
@@ -178,13 +189,18 @@ func (r *IngredientRepository) UpdateWithPriceLog(
 	return &updated, priceLogged, nil
 }
 
-// Delete removes an ingredient only when it is not referenced by any recipe_items row.
-// When referenced, returns *IngredientInUseError listing the exact recipe names.
+// Delete removes an ingredient atomically under a row lock only when unreferenced by recipe_items.
 func (r *IngredientRepository) Delete(ctx context.Context, workspaceID, ingredientID int64) error {
-	// Verify ingredient belongs to workspace first (404 anti-IDOR).
+	tx, err := r.sqlDB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin delete ingredient tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Lock row and verify tenant ownership first (404 anti-IDOR, eliminates TOCTOU).
 	var exists int
-	err := r.sqlDB.QueryRowContext(ctx, `
-		SELECT 1 FROM ingredients WHERE id = $1 AND workspace_id = $2
+	err = tx.QueryRowContext(ctx, `
+		SELECT 1 FROM ingredients WHERE id = $1 AND workspace_id = $2 FOR UPDATE
 	`, ingredientID, workspaceID).Scan(&exists)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
@@ -193,32 +209,15 @@ func (r *IngredientRepository) Delete(ctx context.Context, workspaceID, ingredie
 		return err
 	}
 
-	rows, err := r.sqlDB.QueryContext(ctx, `
-		SELECT r.name
-		FROM recipe_items ri
-		INNER JOIN recipes r ON r.id = ri.recipe_id AND r.workspace_id = $2
-		WHERE ri.ingredient_id = $1
-		ORDER BY r.name ASC
-	`, ingredientID, workspaceID)
+	usedBy, err := listRecipesUsingIngredientTx(ctx, tx, workspaceID, ingredientID)
 	if err != nil {
 		return err
 	}
-	var usedBy []string
-	for rows.Next() {
-		var rName string
-		if err := rows.Scan(&rName); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		usedBy = append(usedBy, rName)
-	}
-	_ = rows.Close()
-
 	if len(usedBy) > 0 {
 		return &IngredientInUseError{RecipeNames: usedBy}
 	}
 
-	res, err := r.sqlDB.ExecContext(ctx, `
+	res, err := tx.ExecContext(ctx, `
 		DELETE FROM ingredients WHERE id = $1 AND workspace_id = $2
 	`, ingredientID, workspaceID)
 	if err != nil {
@@ -228,5 +227,29 @@ func (r *IngredientRepository) Delete(ctx context.Context, workspaceID, ingredie
 	if affected == 0 {
 		return ErrNotFound
 	}
-	return nil
+	return tx.Commit()
+}
+
+func listRecipesUsingIngredientTx(ctx context.Context, tx *sql.Tx, workspaceID, ingredientID int64) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT r.name
+		FROM recipe_items ri
+		INNER JOIN recipes r ON r.id = ri.recipe_id AND r.workspace_id = $2
+		WHERE ri.ingredient_id = $1
+		ORDER BY r.name ASC
+	`, ingredientID, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var usedBy []string
+	for rows.Next() {
+		var rName string
+		if err := rows.Scan(&rName); err != nil {
+			return nil, err
+		}
+		usedBy = append(usedBy, rName)
+	}
+	return usedBy, rows.Err()
 }

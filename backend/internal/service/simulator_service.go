@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 
 	"github.com/shopspring/decimal"
 
@@ -24,17 +23,23 @@ func NewSimulatorService(repo *repository.AnalyticsRepository) *SimulatorService
 // SimulatePriceShock validates shock bounds, runs the 1-round-trip SQL CTE,
 // and attaches deterministic Go status labels plus Option A & B recommendations.
 func (s *SimulatorService) SimulatePriceShock(ctx context.Context, workspaceID int64, req dto.PriceShockRequest) (*dto.PriceShockResponse, error) {
+	if len(req.Shocks) > 100 {
+		return nil, newValidationError("maksimal 100 bahan dalam satu simulasi price-shock")
+	}
 	seen := make(map[int64]struct{}, len(req.Shocks))
 	cleanShocks := make([]dto.ShockEntry, 0, len(req.Shocks))
 	for _, sh := range req.Shocks {
 		if sh.IngredientID <= 0 {
-			return nil, errors.New("ingredient_id shock tidak valid")
+			return nil, newValidationError("ingredient_id shock tidak valid")
 		}
 		if _, dup := seen[sh.IngredientID]; dup {
 			return nil, ErrDuplicateIngredient
 		}
 		seen[sh.IngredientID] = struct{}{}
 
+		if !isFiniteFloat(sh.ShockPct) {
+			return nil, ErrInvalidShockRange
+		}
 		sp := decimal.NewFromFloat(sh.ShockPct)
 		if sp.LessThan(decMinShock) || sp.GreaterThan(decMaxShock) {
 			return nil, ErrInvalidShockRange
@@ -162,8 +167,8 @@ func (s *SimulatorService) SimulatePriceShock(ctx context.Context, workspaceID i
 
 // GetSensitivity returns ingredients ranked by total catalog margin erosion for +shockPct.
 func (s *SimulatorService) GetSensitivity(ctx context.Context, workspaceID int64, shockPct float64) ([]dto.SensitivityItemDTO, error) {
-	if shockPct <= 0 || shockPct > 500 {
-		return nil, errors.New("shock_pct untuk analitik sensitivitas harus di antara > 0 hingga 500")
+	if !isFiniteFloat(shockPct) || shockPct <= 0 || shockPct > 500 {
+		return nil, newValidationError("shock_pct untuk analitik sensitivitas harus di antara > 0 hingga 500")
 	}
 	return s.repo.GetIngredientSensitivity(ctx, workspaceID, shockPct)
 }

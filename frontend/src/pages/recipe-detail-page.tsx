@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useFieldArray, useForm } from 'react-hook-form';
+import {
+  useFieldArray,
+  useForm,
+  type FieldArrayWithId,
+  type FieldErrors,
+  type UseFormRegister,
+} from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { m } from 'motion/react';
@@ -11,8 +17,8 @@ import { fetchIngredients } from '@/features/ingredients/api/ingredients-api';
 import { createRecipe, fetchRecipeDetail, updateRecipe } from '@/features/recipes/api/recipes-api';
 import { RecipeCostSummary } from '@/features/recipes/components/recipe-cost-summary';
 import { ApiError } from '@/lib/api-client';
-import { formatIDR, formatPct, formatUnitCost } from '@/lib/format';
-import type { Ingredient, MarginStatus } from '@/types/api';
+import { classifyMarginStatus, formatIDR, formatPct, formatUnitCost } from '@/lib/format';
+import type { Ingredient } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Select, Skeleton } from '@/components/ui/input';
@@ -57,14 +63,6 @@ const recipeFormSchema = z
 type RecipeFormInput = z.input<typeof recipeFormSchema>;
 type RecipeFormValues = z.output<typeof recipeFormSchema>;
 
-function classifyStatus(marginPct: number): MarginStatus {
-  const r = Math.round(marginPct * 100) / 100;
-  if (r <= 0) return 'RUGI';
-  if (r < 15) return 'KRITIS';
-  if (r < 30) return 'WASPADA';
-  return 'SEHAT';
-}
-
 function buildDraftDefaults(searchParams: URLSearchParams, firstIngId: number): RecipeFormInput {
   const draftPrice = Number(searchParams.get('price')) || 20000;
   const draftPackaging =
@@ -85,6 +83,13 @@ function buildDraftDefaults(searchParams: URLSearchParams, firstIngId: number): 
   };
 }
 
+interface LinePreview {
+  ing: Ingredient | null;
+  lineAP: number;
+  lineEP: number;
+  penalty: number;
+}
+
 function computeRecipeLiveCalc(
   watchedValues: RecipeFormInput,
   ingredientMap: Map<number, Ingredient>,
@@ -94,7 +99,7 @@ function computeRecipeLiveCalc(
   let apExact = 0;
   let epExact = 0;
 
-  const linePreviews = items.map(it => {
+  const linePreviews: LinePreview[] = items.map(it => {
     const ing = ingredientMap.get(Number(it.ingredient_id));
     const qty = Number(it.usage_qty) || 0;
     if (!ing || qty <= 0) {
@@ -136,11 +141,335 @@ function computeRecipeLiveCalc(
     hppTotal,
     marginIDR,
     marginPct,
-    status: classifyStatus(marginPct),
+    status: classifyMarginStatus(marginPct),
     bep: marginIDR > 0 ? Math.ceil(fixedCost / marginIDR) : null,
     idealPrice: Math.ceil(rawIdeal / 500) * 500,
     hppBarPct: selling > 0 ? Math.min(100, Math.max(0, (hppTotal / selling) * 100)) : 100,
   };
+}
+
+function RecipeIdentityCard({
+  register,
+  errors,
+  selling,
+  hppTotal,
+  marginIDR,
+}: {
+  register: UseFormRegister<RecipeFormInput>;
+  errors: FieldErrors<RecipeFormInput>;
+  selling: number;
+  hppTotal: number;
+  marginIDR: number;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Identitas Menu &amp; Biaya Tambahan</CardTitle>
+        <CardDescription>
+          Atur harga jual kasir, biaya kemasan per porsi, overhead gas/listrik, dan target margin.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor="recipe-name"
+              className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+            >
+              Nama Menu
+            </label>
+            <Input
+              id="recipe-name"
+              placeholder="Contoh: Rice Bowl Ayam Teriyaki"
+              {...register('name')}
+            />
+            {errors.name && (
+              <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-[var(--fy-rose)]">
+                <AlertCircle className="h-3.5 w-3.5" />
+                {errors.name.message}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="recipe-category"
+              className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+            >
+              Kategori
+            </label>
+            <Select id="recipe-category" {...register('category')}>
+              <option value="Makanan">Makanan</option>
+              <option value="Minuman">Minuman</option>
+              <option value="Promo">Promo</option>
+              <option value="Snack">Snack</option>
+              <option value="Umum">Umum</option>
+            </Select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="recipe-price"
+              className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+            >
+              Harga Jual (Rp)
+            </label>
+            <Input
+              id="recipe-price"
+              type="number"
+              min={500}
+              step={500}
+              className="num-tabular"
+              {...register('selling_price_idr')}
+            />
+            {errors.selling_price_idr && (
+              <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-[var(--fy-rose)]">
+                <AlertCircle className="h-3.5 w-3.5" />
+                {errors.selling_price_idr.message}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="recipe-target"
+              className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+            >
+              Target Margin Kotor (%)
+            </label>
+            <Input
+              id="recipe-target"
+              type="number"
+              min={1}
+              max={90}
+              step={1}
+              className="num-tabular"
+              {...register('target_margin_pct')}
+            />
+            {errors.target_margin_pct && (
+              <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-[var(--fy-rose)]">
+                <AlertCircle className="h-3.5 w-3.5" />
+                {errors.target_margin_pct.message}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="recipe-packaging"
+              className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+            >
+              Biaya Kemasan / Porsi (Rp)
+            </label>
+            <Input
+              id="recipe-packaging"
+              type="number"
+              min={0}
+              step={100}
+              className="num-tabular"
+              {...register('packaging_cost_idr')}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="recipe-overhead"
+              className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+            >
+              Alokasi Overhead / Porsi (Rp)
+            </label>
+            <Input
+              id="recipe-overhead"
+              type="number"
+              min={0}
+              step={100}
+              className="num-tabular"
+              {...register('overhead_cost_idr')}
+            />
+          </div>
+        </div>
+
+        {selling > 0 && selling < hppTotal && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-[14px] bg-[var(--fy-rose-bg)] p-3.5 text-[13px] text-[var(--fy-rose)] shadow-[inset_0_0_0_1px_currentColor]"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span className="num-tabular leading-relaxed">
+              <strong className="font-semibold">Peringatan:</strong> Harga jual (
+              {formatIDR(selling)}) lebih rendah dari HPP riil ({formatIDR(hppTotal)}). Menu ini
+              rugi <strong className="font-semibold">{formatIDR(marginIDR)}</strong> per porsi dan
+              berstatus <strong className="font-semibold">Rugi</strong>.
+            </span>
+          </div>
+        )}
+
+        <div>
+          <label
+            htmlFor="recipe-notes"
+            className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
+          >
+            Catatan / SOP Dapur (Tampil di Akun STAFF)
+          </label>
+          <Input
+            id="recipe-notes"
+            placeholder="Contoh: Goreng ayam suhu 170°C hingga keemasan, sajikan dengan sambal segar."
+            {...register('kitchen_notes')}
+          />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function RecipeBomCard({
+  fields,
+  ingredients,
+  linePreviews,
+  register,
+  errors,
+  onAddLine,
+  onRemoveLine,
+}: {
+  fields: FieldArrayWithId<RecipeFormInput, 'items', 'id'>[];
+  ingredients: Ingredient[];
+  linePreviews: LinePreview[];
+  register: UseFormRegister<RecipeFormInput>;
+  errors: FieldErrors<RecipeFormInput>;
+  onAddLine: () => void;
+  onRemoveLine: (index: number) => void;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <div>
+          <CardTitle>Komposisi Bahan Baku (Takaran per Porsi)</CardTitle>
+          <CardDescription>
+            Biaya per bahan otomatis dihitung dari harga efektif setelah susut masak.
+          </CardDescription>
+        </div>
+        <Button variant="chip" onClick={onAddLine}>
+          <Plus className="h-4 w-4" />
+          Tambah Bahan
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {errors.items?.root?.message && (
+          <p className="flex items-center gap-1 text-[12.5px] font-medium text-[var(--fy-rose)]">
+            <AlertCircle className="h-3.5 w-3.5" />
+            {errors.items.root.message}
+          </p>
+        )}
+        {typeof errors.items?.message === 'string' && (
+          <p className="flex items-center gap-1 text-[12.5px] font-medium text-[var(--fy-rose)]">
+            <AlertCircle className="h-3.5 w-3.5" />
+            {errors.items.message}
+          </p>
+        )}
+
+        <div className="space-y-3">
+          {fields.map((field, index) => {
+            const preview = linePreviews[index];
+            const ing = preview?.ing;
+            const ingInputId = `bom-ing-${field.id}`;
+            const qtyInputId = `bom-qty-${field.id}`;
+
+            return (
+              <div key={field.id} className="rounded-[16px] bg-[var(--muted)] p-4 space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+                  <div className="sm:col-span-6">
+                    <label
+                      htmlFor={ingInputId}
+                      className="block text-[12px] font-medium text-[var(--muted-foreground)] mb-1"
+                    >
+                      Bahan Baku
+                    </label>
+                    <Select
+                      id={ingInputId}
+                      className="bg-[var(--card)]"
+                      {...register(`items.${index}.ingredient_id`)}
+                    >
+                      <option value={0}>Pilih bahan</option>
+                      {ingredients.map(opt => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.name} ({opt.base_unit} · yield {opt.yield_pct}%)
+                        </option>
+                      ))}
+                    </Select>
+                    {errors.items?.[index]?.ingredient_id && (
+                      <p className="mt-1 text-[11.5px] font-medium text-[var(--fy-rose)]">
+                        {errors.items[index]?.ingredient_id?.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor={qtyInputId}
+                      className="block text-[12px] font-medium text-[var(--muted-foreground)] mb-1"
+                    >
+                      Takaran ({ing?.base_unit ?? 'unit'})
+                    </label>
+                    <Input
+                      id={qtyInputId}
+                      type="number"
+                      step="any"
+                      min={0.1}
+                      className="bg-[var(--card)] num-tabular"
+                      {...register(`items.${index}.usage_qty`)}
+                    />
+                    {errors.items?.[index]?.usage_qty && (
+                      <p className="mt-1 text-[11.5px] font-medium text-[var(--fy-rose)]">
+                        {errors.items[index]?.usage_qty?.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="sm:col-span-3 text-right num-tabular">
+                    <span className="block text-[12px] font-medium text-[var(--muted-foreground)] mb-1">
+                      Biaya / Porsi (EP)
+                    </span>
+                    <div className="text-[15px] font-semibold text-[var(--foreground)]">
+                      {formatIDR(preview?.lineEP ?? 0)}
+                    </div>
+                    {ing && (
+                      <div className="text-[11.5px] text-[var(--fy-faint)]">
+                        {formatUnitCost(ing.effective_unit_cost_idr, ing.base_unit)}
+                      </div>
+                    )}
+                    {(preview?.penalty ?? 0) > 0 && (
+                      <div className="text-[11.5px] font-medium text-[var(--fy-amber)]">
+                        +{formatIDR(preview.penalty)} susut masak
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="sm:col-span-1 flex sm:justify-end sm:pt-7">
+                    <button
+                      type="button"
+                      onClick={() => onRemoveLine(index)}
+                      disabled={fields.length <= 1}
+                      aria-label="Hapus baris bahan"
+                      className="grid h-9 w-9 place-items-center rounded-full text-[var(--fy-faint)] hover:bg-[var(--fy-rose-bg)] hover:text-[var(--fy-rose)] transition-colors cursor-pointer disabled:opacity-40 fy-focus-ring"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <Input
+                  aria-label="Catatan persiapan dapur bahan"
+                  placeholder="Catatan prep dapur opsional (mis: potong dadu, marinasi 15 menit)"
+                  className="h-9 text-[12.5px] bg-[var(--card)]"
+                  {...register(`items.${index}.prep_note`)}
+                />
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 export function RecipeDetailPage() {
@@ -319,303 +648,24 @@ export function RecipeDetailPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className="lg:col-span-8 space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Identitas Menu &amp; Biaya Tambahan</CardTitle>
-              <CardDescription>
-                Atur harga jual kasir, biaya kemasan per porsi, overhead gas/listrik, dan target
-                margin.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label
-                    htmlFor="recipe-name"
-                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
-                  >
-                    Nama Menu
-                  </label>
-                  <Input
-                    id="recipe-name"
-                    placeholder="Contoh: Rice Bowl Ayam Teriyaki"
-                    {...register('name')}
-                  />
-                  {errors.name && (
-                    <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-[var(--fy-rose)]">
-                      <AlertCircle className="h-3.5 w-3.5" />
-                      {errors.name.message}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="recipe-category"
-                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
-                  >
-                    Kategori
-                  </label>
-                  <Select id="recipe-category" {...register('category')}>
-                    <option value="Makanan">Makanan</option>
-                    <option value="Minuman">Minuman</option>
-                    <option value="Promo">Promo</option>
-                    <option value="Snack">Snack</option>
-                    <option value="Umum">Umum</option>
-                  </Select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="recipe-price"
-                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
-                  >
-                    Harga Jual (Rp)
-                  </label>
-                  <Input
-                    id="recipe-price"
-                    type="number"
-                    min={500}
-                    step={500}
-                    className="num-tabular"
-                    {...register('selling_price_idr')}
-                  />
-                  {errors.selling_price_idr && (
-                    <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-[var(--fy-rose)]">
-                      <AlertCircle className="h-3.5 w-3.5" />
-                      {errors.selling_price_idr.message}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="recipe-target"
-                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
-                  >
-                    Target Margin Kotor (%)
-                  </label>
-                  <Input
-                    id="recipe-target"
-                    type="number"
-                    min={1}
-                    max={90}
-                    step={1}
-                    className="num-tabular"
-                    {...register('target_margin_pct')}
-                  />
-                  {errors.target_margin_pct && (
-                    <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-[var(--fy-rose)]">
-                      <AlertCircle className="h-3.5 w-3.5" />
-                      {errors.target_margin_pct.message}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="recipe-packaging"
-                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
-                  >
-                    Biaya Kemasan / Porsi (Rp)
-                  </label>
-                  <Input
-                    id="recipe-packaging"
-                    type="number"
-                    min={0}
-                    step={100}
-                    className="num-tabular"
-                    {...register('packaging_cost_idr')}
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="recipe-overhead"
-                    className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
-                  >
-                    Alokasi Overhead / Porsi (Rp)
-                  </label>
-                  <Input
-                    id="recipe-overhead"
-                    type="number"
-                    min={0}
-                    step={100}
-                    className="num-tabular"
-                    {...register('overhead_cost_idr')}
-                  />
-                </div>
-              </div>
-
-              {liveCalc.selling > 0 && liveCalc.selling < liveCalc.hppTotal && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-[14px] bg-[var(--fy-rose-bg)] p-3.5 text-[13px] text-[var(--fy-rose)] shadow-[inset_0_0_0_1px_currentColor]"
-                >
-                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span className="num-tabular leading-relaxed">
-                    <strong className="font-semibold">Peringatan:</strong> Harga jual (
-                    {formatIDR(liveCalc.selling)}) lebih rendah dari HPP riil (
-                    {formatIDR(liveCalc.hppTotal)}). Menu ini rugi{' '}
-                    <strong className="font-semibold">{formatIDR(liveCalc.marginIDR)}</strong> per
-                    porsi dan berstatus <strong className="font-semibold">Rugi</strong>.
-                  </span>
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="recipe-notes"
-                  className="block text-[13px] font-medium text-[var(--foreground)] mb-1.5"
-                >
-                  Catatan / SOP Dapur (Tampil di Akun STAFF)
-                </label>
-                <Input
-                  id="recipe-notes"
-                  placeholder="Contoh: Goreng ayam suhu 170°C hingga keemasan, sajikan dengan sambal segar."
-                  {...register('kitchen_notes')}
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2">
-              <div>
-                <CardTitle>Komposisi Bahan Baku (Takaran per Porsi)</CardTitle>
-                <CardDescription>
-                  Biaya per bahan otomatis dihitung dari harga efektif setelah susut masak.
-                </CardDescription>
-              </div>
-              <Button
-                variant="chip"
-                onClick={() =>
-                  append({ ingredient_id: ingredients[0]?.id ?? 0, usage_qty: 50, prep_note: '' })
-                }
-              >
-                <Plus className="h-4 w-4" />
-                Tambah Bahan
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {errors.items?.root?.message && (
-                <p className="flex items-center gap-1 text-[12.5px] font-medium text-[var(--fy-rose)]">
-                  <AlertCircle className="h-3.5 w-3.5" />
-                  {errors.items.root.message}
-                </p>
-              )}
-              {typeof errors.items?.message === 'string' && (
-                <p className="flex items-center gap-1 text-[12.5px] font-medium text-[var(--fy-rose)]">
-                  <AlertCircle className="h-3.5 w-3.5" />
-                  {errors.items.message}
-                </p>
-              )}
-
-              <div className="space-y-3">
-                {fields.map((field, index) => {
-                  const preview = liveCalc.linePreviews[index];
-                  const ing = preview?.ing;
-                  const ingInputId = `bom-ing-${field.id}`;
-                  const qtyInputId = `bom-qty-${field.id}`;
-
-                  return (
-                    <div
-                      key={field.id}
-                      className="rounded-[16px] bg-[var(--muted)] p-4 space-y-2.5"
-                    >
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
-                        <div className="sm:col-span-6">
-                          <label
-                            htmlFor={ingInputId}
-                            className="block text-[12px] font-medium text-[var(--muted-foreground)] mb-1"
-                          >
-                            Bahan Baku
-                          </label>
-                          <Select
-                            id={ingInputId}
-                            className="bg-[var(--card)]"
-                            {...register(`items.${index}.ingredient_id`)}
-                          >
-                            <option value={0}>Pilih bahan</option>
-                            {ingredients.map(opt => (
-                              <option key={opt.id} value={opt.id}>
-                                {opt.name} ({opt.base_unit} · yield {opt.yield_pct}%)
-                              </option>
-                            ))}
-                          </Select>
-                          {errors.items?.[index]?.ingredient_id && (
-                            <p className="mt-1 text-[11.5px] font-medium text-[var(--fy-rose)]">
-                              {errors.items[index]?.ingredient_id?.message}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label
-                            htmlFor={qtyInputId}
-                            className="block text-[12px] font-medium text-[var(--muted-foreground)] mb-1"
-                          >
-                            Takaran ({ing?.base_unit ?? 'unit'})
-                          </label>
-                          <Input
-                            id={qtyInputId}
-                            type="number"
-                            step="any"
-                            min={0.1}
-                            className="bg-[var(--card)] num-tabular"
-                            {...register(`items.${index}.usage_qty`)}
-                          />
-                          {errors.items?.[index]?.usage_qty && (
-                            <p className="mt-1 text-[11.5px] font-medium text-[var(--fy-rose)]">
-                              {errors.items[index]?.usage_qty?.message}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="sm:col-span-3 text-right num-tabular">
-                          <span className="block text-[12px] font-medium text-[var(--muted-foreground)] mb-1">
-                            Biaya / Porsi (EP)
-                          </span>
-                          <div className="text-[15px] font-semibold text-[var(--foreground)]">
-                            {formatIDR(preview?.lineEP ?? 0)}
-                          </div>
-                          {ing && (
-                            <div className="text-[11.5px] text-[var(--fy-faint)]">
-                              {formatUnitCost(ing.effective_unit_cost_idr, ing.base_unit)}
-                            </div>
-                          )}
-                          {(preview?.penalty ?? 0) > 0 && (
-                            <div className="text-[11.5px] font-medium text-[var(--fy-amber)]">
-                              +{formatIDR(preview.penalty)} susut masak
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="sm:col-span-1 flex sm:justify-end sm:pt-7">
-                          <button
-                            type="button"
-                            onClick={() => remove(index)}
-                            disabled={fields.length <= 1}
-                            aria-label="Hapus baris bahan"
-                            className="grid h-9 w-9 place-items-center rounded-full text-[var(--fy-faint)] hover:bg-[var(--fy-rose-bg)] hover:text-[var(--fy-rose)] transition-colors cursor-pointer disabled:opacity-40 fy-focus-ring"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <Input
-                        aria-label="Catatan persiapan dapur bahan"
-                        placeholder="Catatan prep dapur opsional (mis: potong dadu, marinasi 15 menit)"
-                        className="h-9 text-[12.5px] bg-[var(--card)]"
-                        {...register(`items.${index}.prep_note`)}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
+          <RecipeIdentityCard
+            register={register}
+            errors={errors}
+            selling={liveCalc.selling}
+            hppTotal={liveCalc.hppTotal}
+            marginIDR={liveCalc.marginIDR}
+          />
+          <RecipeBomCard
+            fields={fields}
+            ingredients={ingredients}
+            linePreviews={liveCalc.linePreviews}
+            register={register}
+            errors={errors}
+            onAddLine={() =>
+              append({ ingredient_id: ingredients[0]?.id ?? 0, usage_qty: 50, prep_note: '' })
+            }
+            onRemoveLine={remove}
+          />
         </div>
 
         <RecipeCostSummary
