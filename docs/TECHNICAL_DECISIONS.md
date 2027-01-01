@@ -1,6 +1,6 @@
-# Keputusan Rekayasa & FAQ Teknis (Architecture Decision Records)
+# Keputusan Rekayasa & FAQ Teknis — Taka (ADR)
 
-Dokumen ini mendokumentasikan alasan teknis (*why* & *trade-off*) di balik pilihan arsitektur TakarMargin sebagai referensi audit kode dan pemahaman fundamental.
+Dokumen ini mendokumentasikan alasan teknis (*why* & *trade-off*) di balik pilihan arsitektur **Taka** (modul Go `takarmargin`) sebagai referensi audit kode dan pemahaman fundamental.
 
 ---
 
@@ -15,10 +15,12 @@ Dokumen ini mendokumentasikan alasan teknis (*why* & *trade-off*) di balik pilih
 | **Autentikasi & Sesi** | `bcrypt` (cost 10) + 256-bit `crypto/rand` + `SHA-256` + Cookie `HttpOnly` | Melindungi password & menutup pencurian token via `document.cookie` saat XSS. | Cookie mewajibkan proteksi CSRF berlapis (`Sec-Fetch-Site` + exact Origin allowlist). |
 | **Isolasi Multi-Tenant** | `workspace_id` dari session context + RBAC middleware | Menutup celah IDOR lintas workspace & manipulasi endpoint via Postman/curl oleh STAFF. | Setiap query repository wajib menyaring `workspace_id` secara eksplisit (mengembalikan `404`). |
 | **Simulator 60fps** | `useDeferredValue` + `debounce(120ms)` + `AbortController` + `isAnimationActive={false}` | Slider responsif, hemat HTTP, anti race-condition respons basi, dan grafik bebas lag. | Pengelolaan `useEffect` + cleanup harus teliti (memfilter `AbortError` agar tidak muncul toast palsu). |
+| **Hybrid AI Copilot & Yield Guard** | Failover `Gemini -> Groq -> Local Go` + Guardrail 3 Lapis + USDA Cooked-Yield Bounds | Tetap hidup meski kuota/provider bermasalah, kebal abuse coding/jailbreak, dan tidak melenceng ke *raw-trimming-only*. | Membutuhkan disiplin pemisahan `systemInstruction`, sanitasi *history*, dan batas `minPct`–`maxPct` kuliner. |
+| **Maskot 3D Prosedural** | Three.js procedural primitives (`~9.8 kB` chunk) + `IntersectionObserver` pause | Tanpa download `.glb` besar, interaktif 5 trik klik, hemat GPU saat off-screen. | Detail organik lebih sederhana dibanding mesh sculpted eksternal, namun ideal untuk karakter bergaya *tactile*. |
 
 ---
 
-## 2. Daftar 15 Pertanyaan Bedah Kode & Penjelasan Inti
+## 2. Daftar 16 Pertanyaan Bedah Kode & Penjelasan Inti
 
 1. **Mengapa handler Gin mengoper `c.Request.Context()` ke service/repository, bukan `*gin.Context`?**
    Gin mendaur ulang `*gin.Context` menggunakan `sync.Pool` segera setelah handler selesai. Mengopernya keluar siklus HTTP berisiko memicu data race/korupsi antar-request dan mengikat logika domain pada framework HTTP. Dengan `context.Context`, pembatalan koneksi klien otomatis diteruskan hingga membatalkan query `pgx`.
@@ -64,3 +66,6 @@ Dokumen ini mendokumentasikan alasan teknis (*why* & *trade-off*) di balik pilih
 
 15. **Mengapa Simulator Price-Shock menggabungkan `useDeferredValue`, `debounce`, `AbortController`, dan `isAnimationActive={false}`?**
     Keempatnya memecahkan lapisan berbeda: `useDeferredValue` menjaga kelancaran slider di main thread tanpa menahan request; `debounce(120ms)` menekan volume HTTP saat geser terus-menerus; `AbortController` + guard `isActive` membatalkan request lama agar respons lambat tidak menimpa hasil terbaru; dan `isAnimationActive={false}` mematikan ulang animasi masuk Recharts sehingga perubahan grafik langsung responsif < 100 ms.
+
+16. **Bagaimana Taka Copilot mencegah halusinasi rendemen, penyalahgunaan out-of-topic (coding/jailbreak), dan ketergantungan pada satu provider AI?**
+    Backend memakai rantai failover 3 lapis (`Gemini -> Groq -> Local Analytics Go`, timeout 6 detik/provider) sehingga fitur tetap berfungsi penuh bahkan tanpa API key atau saat satu provider terkena rate-limit 429. Untuk keamanan, diterapkan guardrail 3 lapis: (1) filter deterministik 0 ms memblokir prompt coding/out-of-topic/jailbreak sebelum menyentuh DB/LLM, (2) isolasi RBAC ketat (`STAFF` hanya memuat `ListStaff` tanpa data finansial), dan (3) output guard yang menyaring blok kode, nominal finansial pada sesi `STAFF`, serta memvalidasi payload aksi 1-klik (*Human-in-the-Loop*). Khusus `EstimateYield`, prompt mewajibkan perhitungan *cooking loss* USDA dan dipagari *deterministic bounds guard* (`minPct`–`maxPct`) agar jawaban AI yang hanya menghitung *raw trimming* (misal 95% untuk dada ayam fillet) otomatis ditolak dan diganti benchmark matang terverifikasi (`78%`, `70%–80%`).
