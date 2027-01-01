@@ -11,11 +11,10 @@ import {
   Package,
   Scale,
   ShieldCheck,
-  Sparkles,
   UtensilsCrossed,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/use-auth';
-import { TakaMascot } from '@/components/brand/taka-mascot';
+import { TakaMascot, TakaMiniIcon } from '@/components/brand/taka-mascot';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { MarginStatusBadge } from '@/components/ui/margin-status-badge';
@@ -204,7 +203,7 @@ function OwnerGuideContent() {
         <CardHeader className="flex flex-row items-center justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[var(--fy-accent-ink)]" />
+              <TakaMiniIcon className="h-4.5 w-4.5 text-[var(--fy-accent-ink)]" />
               Alur Kerja Inti Taka &amp; Taka Copilot
             </CardTitle>
             <CardDescription>

@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense } from 'react';
+import { lazy, memo, Suspense, useMemo } from 'react';
 import { Skeleton } from '@/components/ui/input';
 import { useTheme } from '@/hooks/use-theme';
 import { formatPct } from '@/lib/format';
@@ -36,15 +36,19 @@ const LazyRechartsBarChart = lazy(async () => {
   } = await import('recharts');
 
   function RechartsShockBarChart({ recipes, isDark }: InnerChartProps) {
-    const chartData = recipes.map(r => ({
-      recipeId: r.recipe_id,
-      shortName:
-        r.recipe_name.length > 15 ? `${r.recipe_name.slice(0, 14).trimEnd()}…` : r.recipe_name,
-      fullName: r.recipe_name,
-      base_margin_pct: r.base_margin_pct,
-      sim_margin_pct: r.sim_margin_pct,
-      sim_status: r.sim_status,
-    }));
+    const chartData = useMemo(
+      () =>
+        recipes.map(r => ({
+          recipeId: r.recipe_id,
+          shortName:
+            r.recipe_name.length > 15 ? `${r.recipe_name.slice(0, 14).trimEnd()}…` : r.recipe_name,
+          fullName: r.recipe_name,
+          base_margin_pct: r.base_margin_pct,
+          sim_margin_pct: r.sim_margin_pct,
+          sim_status: r.sim_status,
+        })),
+      [recipes]
+    );
 
     const gridStroke = isDark ? '#243029' : '#e3e7e4';
     const axisTick = isDark ? '#9ba69f' : '#646d67';

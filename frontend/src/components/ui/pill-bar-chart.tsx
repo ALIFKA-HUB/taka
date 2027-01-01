@@ -161,7 +161,7 @@ export function PillBarChart({ items, onSelect }: PillBarChartProps) {
                     className={`grid place-items-center h-full w-full rounded-full transition-[filter,background-color] duration-150 hover:brightness-105 ${fillClass}`}
                   >
                     {isLoss && (
-                      <span className="text-[10px] font-bold tracking-wider uppercase text-white">
+                      <span className="text-[10px] font-semibold tracking-wider uppercase text-[#f1f8f3] dark:text-[#170909]">
                         Rugi
                       </span>
                     )}

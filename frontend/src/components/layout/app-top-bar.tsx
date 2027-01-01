@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Activity, Database, LogOut, Menu, Search, Sparkles, UtensilsCrossed } from 'lucide-react';
-import { TakaMascot } from '@/components/brand/taka-mascot';
+import { Activity, Database, LogOut, Menu, Search, UtensilsCrossed } from 'lucide-react';
+import { TakaMascot, TakaMiniIcon } from '@/components/brand/taka-mascot';
 import type { ShellNavItem } from '@/components/layout/app-sidebar';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle-button';
 import type { AuthUser, Workspace } from '@/types/api';
@@ -57,8 +57,18 @@ export function AppTopBar({
         setStatusOpen(false);
       }
     };
+    const onDocKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSearchFocused(false);
+        setStatusOpen(false);
+      }
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onDocKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onDocKeyDown);
+    };
   }, []);
 
   const quickResults = useMemo(() => {
@@ -110,7 +120,7 @@ export function AppTopBar({
           aria-label="Buka menu navigasi"
           className="lg:hidden flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-[var(--card)] text-[var(--foreground)] fy-focus-ring"
         >
-          <Menu className="h-5 w-5" />
+          <Menu aria-hidden="true" className="h-5 w-5" />
         </button>
 
         <button
@@ -120,7 +130,7 @@ export function AppTopBar({
           className="sm:hidden flex-1 min-w-0 h-10 inline-flex items-center justify-between gap-2 rounded-full bg-[var(--card)] px-3.5 text-left text-[13px] font-medium text-[var(--muted-foreground)] active:scale-[0.98] transition-transform fy-focus-ring"
         >
           <span className="inline-flex items-center gap-2 truncate">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--fy-accent-ink)]" />
+            <TakaMiniIcon className="h-4 w-4 shrink-0 text-[var(--fy-accent-ink)]" />
             <span className="truncate text-[var(--foreground)]">{copilotLabel}</span>
           </span>
           <span className="shrink-0 rounded-full bg-[var(--fy-100)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--fy-accent-ink)]">
@@ -159,7 +169,7 @@ export function AppTopBar({
             aria-label="Buka Taka Copilot AI"
             className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 md:h-9 items-center gap-1.5 rounded-full bg-[var(--fy-100)] px-3 text-[12px] font-medium text-[var(--fy-accent-ink)] hover:brightness-95 transition-[filter,transform] active:scale-[0.96] cursor-pointer fy-focus-ring"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <TakaMiniIcon className="h-4 w-4" />
             <span>Taka AI</span>
           </button>
 
@@ -211,9 +221,14 @@ export function AppTopBar({
             onClick={() => setStatusOpen(prev => !prev)}
             aria-label="Status koneksi database dan sesi"
             aria-expanded={statusOpen}
+            aria-haspopup="dialog"
             className="relative grid h-10 w-10 sm:h-11 sm:w-11 md:h-12 md:w-12 place-items-center rounded-full bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 fy-focus-ring"
           >
-            <Database className="h-[18px] w-[18px] sm:h-[19px] sm:w-[19px]" strokeWidth={1.8} />
+            <Database
+              aria-hidden="true"
+              className="h-[18px] w-[18px] sm:h-[19px] sm:w-[19px]"
+              strokeWidth={1.8}
+            />
             <span
               aria-hidden="true"
               className="absolute right-2.5 top-2.5 sm:right-3 sm:top-3 h-2 w-2 rounded-full bg-[#1d7347] dark:bg-[#7daa8d] shadow-[0_0_0_2px_var(--card)]"
@@ -273,7 +288,7 @@ export function AppTopBar({
           title="Keluar Akun"
           className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-full bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--fy-rose)] hover:bg-[var(--fy-rose-bg)] transition-colors cursor-pointer fy-focus-ring"
         >
-          <LogOut className="h-[17px] w-[17px]" strokeWidth={1.85} />
+          <LogOut aria-hidden="true" className="h-[17px] w-[17px]" strokeWidth={1.85} />
         </button>
       </div>
     </header>

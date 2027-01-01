@@ -1,18 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
-import {
-  History,
-  Loader2,
-  MessageSquarePlus,
-  Send,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { History, Loader2, MessageSquarePlus, Send, ShieldCheck, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
-import type { TakaMood } from '@/components/brand/taka-mascot';
+import { TakaMiniIcon, type TakaMood } from '@/components/brand/taka-mascot';
 import { TakaMascot3D } from '@/components/brand/taka-mascot-3d';
 import { Button } from '@/components/ui/button';
 import { updateWorkspaceSettingsRequest } from '@/features/auth/api/auth-api';
@@ -24,6 +15,7 @@ import {
 } from '@/features/copilot/components/copilot-message-item';
 import { createIngredient, updateIngredient } from '@/features/ingredients/api/ingredients-api';
 import { patchRecipeSellingPrice } from '@/features/recipes/api/recipes-api';
+import { useDialogFocus } from '@/hooks/use-dialog-focus';
 import { ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/format';
 import type {
@@ -473,7 +465,7 @@ function CopilotComposer({
     >
       <div className="flex items-center gap-2">
         <div className="relative flex-1 min-w-0">
-          <Sparkles className="pointer-events-none absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fy-accent-ink)]" />
+          <TakaMiniIcon className="pointer-events-none absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-[var(--fy-accent-ink)]" />
           <input
             ref={inputRef}
             type="text"
@@ -512,6 +504,68 @@ function CopilotComposer({
   );
 }
 
+function useCopilotThreads(storageKey: string) {
+  const [threads, setThreads] = useState<ChatThread[]>(() => loadThreads(storageKey));
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(
+    () => loadThreads(storageKey)[0]?.id ?? null
+  );
+  const loadedKeyRef = useRef(storageKey);
+
+  useEffect(() => {
+    if (loadedKeyRef.current === storageKey) return;
+    loadedKeyRef.current = storageKey;
+    const saved = loadThreads(storageKey);
+    setThreads(saved);
+    setActiveThreadId(saved[0]?.id ?? null);
+  }, [storageKey]);
+
+  useEffect(() => {
+    saveThreads(storageKey, threads);
+  }, [storageKey, threads]);
+
+  const activeThread = useMemo(
+    () => threads.find(t => t.id === activeThreadId) ?? null,
+    [threads, activeThreadId]
+  );
+  const messages = useMemo(() => activeThread?.messages ?? [], [activeThread]);
+
+  const deleteThread = useCallback(
+    (id: string) => {
+      setThreads(prev => prev.filter(t => t.id !== id));
+      if (activeThreadId === id) setActiveThreadId(null);
+    },
+    [activeThreadId]
+  );
+
+  const patchMessageState = useCallback(
+    (msgId: string, patch: Pick<ChatMessage, 'actionStatus' | 'actionDoneText'>) => {
+      if (!activeThreadId) return;
+      setThreads(prev =>
+        prev.map(t =>
+          t.id === activeThreadId
+            ? {
+                ...t,
+                messages: t.messages.map(msg => (msg.id === msgId ? { ...msg, ...patch } : msg)),
+              }
+            : t
+        )
+      );
+    },
+    [activeThreadId]
+  );
+
+  return {
+    threads,
+    setThreads,
+    activeThread,
+    activeThreadId,
+    setActiveThreadId,
+    messages,
+    deleteThread,
+    patchMessageState,
+  };
+}
+
 interface TakaCopilotModalProps {
   open: boolean;
   initialQuery?: string;
@@ -533,37 +587,28 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
     [workspace?.id, user?.id, user?.role]
   );
 
-  const [threads, setThreads] = useState<ChatThread[]>(() => loadThreads(storageKey));
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(
-    () => loadThreads(storageKey)[0]?.id ?? null
-  );
+  const {
+    threads,
+    setThreads,
+    activeThread,
+    activeThreadId,
+    setActiveThreadId,
+    messages,
+    deleteThread,
+    patchMessageState,
+  } = useCopilotThreads(storageKey);
+
   const [historyOpen, setHistoryOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [executingMsgId, setExecutingMsgId] = useState<string | null>(null);
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const lastInitialSentRef = useRef('');
-  const loadedKeyRef = useRef(storageKey);
 
-  useEffect(() => {
-    if (loadedKeyRef.current === storageKey) return;
-    loadedKeyRef.current = storageKey;
-    const saved = loadThreads(storageKey);
-    setThreads(saved);
-    setActiveThreadId(saved[0]?.id ?? null);
-  }, [storageKey]);
-
-  useEffect(() => {
-    saveThreads(storageKey, threads);
-  }, [storageKey, threads]);
-
-  const activeThread = useMemo(
-    () => threads.find(t => t.id === activeThreadId) ?? null,
-    [threads, activeThreadId]
-  );
-  const messages = useMemo(() => activeThread?.messages ?? [], [activeThread]);
+  useDialogFocus(open, dialogRef, inputRef);
 
   const latestAssistantResp = useMemo(
     () => [...messages].reverse().find(msg => msg.role === 'assistant' && msg.response)?.response,
@@ -575,15 +620,7 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
     setHistoryOpen(false);
     setQuery('');
     inputRef.current?.focus();
-  }, []);
-
-  const deleteThread = useCallback(
-    (id: string) => {
-      setThreads(prev => prev.filter(t => t.id !== id));
-      if (activeThreadId === id) setActiveThreadId(null);
-    },
-    [activeThreadId]
-  );
+  }, [setActiveThreadId]);
 
   const runPrompt = useCallback(
     async (text: string) => {
@@ -630,7 +667,7 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
         inputRef.current?.focus();
       }
     },
-    [activeThread, activeThreadId, loading, location.pathname]
+    [activeThread, activeThreadId, loading, location.pathname, setActiveThreadId, setThreads]
   );
 
   useEffect(() => {
@@ -661,23 +698,6 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
       if (focusTimer !== null) window.clearTimeout(focusTimer);
     };
   }, [open, initialQuery, onClose, runPrompt]);
-
-  const patchMessageState = (
-    msgId: string,
-    patch: Pick<ChatMessage, 'actionStatus' | 'actionDoneText'>
-  ) => {
-    if (!activeThreadId) return;
-    setThreads(prev =>
-      prev.map(t =>
-        t.id === activeThreadId
-          ? {
-              ...t,
-              messages: t.messages.map(msg => (msg.id === msgId ? { ...msg, ...patch } : msg)),
-            }
-          : t
-      )
-    );
-  };
 
   const handleConfirmProposedAction = async (msgId: string, action: CopilotProposedAction) => {
     if (!isOwner) return;
@@ -735,14 +755,16 @@ export function TakaCopilotModal({ open, initialQuery = '', onClose }: TakaCopil
           }}
         >
           <m.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label="Taka Copilot"
+            tabIndex={-1}
             initial={{ y: 14, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 10, opacity: 0 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-col w-full max-w-[700px] max-h-[88dvh] rounded-[24px] bg-[var(--card)] text-[var(--foreground)] shadow-[var(--shadow-overlay)] overflow-hidden"
+            className="flex flex-col w-full max-w-[700px] max-h-[88dvh] rounded-[24px] bg-[var(--card)] text-[var(--foreground)] shadow-[var(--shadow-overlay)] overflow-hidden outline-none"
           >
             <CopilotHeader
               mascotMood={mascotMood}

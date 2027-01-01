@@ -173,7 +173,7 @@ export function AppSidebar({
             aria-hidden="true"
             className="absolute top-full inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[var(--card)] px-3 py-1 text-xs font-medium text-[var(--foreground)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100 motion-safe:transition-opacity"
           >
-            <span className="size-1.5 rounded-full bg-[var(--fy-700)] dark:bg-[var(--fy-400)] motion-safe:animate-pulse" />
+            <span className="size-1.5 rounded-full bg-[var(--fy-700)] dark:bg-[var(--fy-400)] motion-safe:group-hover:animate-pulse motion-safe:group-focus-visible:animate-pulse" />
             {copilotLabel}
             <span className="text-[var(--muted-foreground)]">· Ctrl+K</span>
           </span>

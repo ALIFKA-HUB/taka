@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowUpRight, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ArrowUpRight, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { TakaMiniIcon } from '@/components/brand/taka-mascot';
 import { TakaLogoMark, type TakaMood } from '@/components/brand/taka-mascot';
 import { TakaMascot3D, type TakaTrick } from '@/components/brand/taka-mascot-3d';
 import { MarginStatusBadge } from '@/components/ui/margin-status-badge';
@@ -260,15 +261,14 @@ function ShockEconomicsStage({
             <span>HPP ({formatPct(hppPct)})</span>
             <span>Laba Bersih ({formatIDR(calc.simMarginIDR)})</span>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--lp-muted)] flex">
+          <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[#c9f25b]/70">
             <div
-              className="h-full rounded-l-full transition-[width,background-color] duration-200"
+              className="absolute inset-0 origin-left rounded-l-full transition-[transform,background-color] duration-150"
               style={{
-                width: `${Math.min(100, Math.max(0, hppPct))}%`,
+                transform: `scaleX(${Math.min(1, Math.max(0, hppPct / 100))})`,
                 backgroundColor: statusBarColor(calc.status),
               }}
             />
-            <div className="h-full flex-1 bg-[#c9f25b]/70" />
           </div>
         </div>
       </div>
@@ -286,7 +286,7 @@ function ShockEconomicsStage({
           </div>
           <div className="min-w-0 border-l-[3px] border-[#c9f25b] pl-3.5 text-left">
             <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase text-[#05663a] dark:text-[#7bd93a]">
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <TakaMiniIcon className="h-4 w-4 shrink-0" />
               <span>Reaksi Live Taka · Klik Maskot</span>
             </div>
             <p className="mt-1 text-[13.5px] leading-[1.55] text-[var(--lp-fg-soft)]">

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import { m, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
@@ -16,11 +16,10 @@ import {
   ReceiptText,
   Scale,
   SlidersHorizontal,
-  Sparkles,
   TrendingUp,
   Utensils,
-  type LucideIcon,
 } from 'lucide-react';
+import { TakaMiniIcon } from '@/components/brand/taka-mascot';
 import { formatInt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -340,7 +339,7 @@ function CopilotStage() {
     <div className="w-full max-w-[385px]">
       <div className={cn(float, 'rounded-[16px] p-4')}>
         <div className="flex items-center gap-2 text-[13px] font-bold">
-          <Sparkles size={17} aria-hidden className={accent} />
+          <TakaMiniIcon size={18} aria-hidden className={accent} />
           Taka Copilot
           <kbd
             className={cn(
@@ -471,7 +470,11 @@ function Feature({
   description,
   children,
 }: {
-  icon: LucideIcon;
+  icon: ComponentType<{
+    size?: number;
+    className?: string;
+    'aria-hidden'?: boolean | 'true' | 'false';
+  }>;
   category: string;
   title: string;
   description: string;
@@ -541,7 +544,7 @@ export function CapabilityBentoSection() {
           <ShockStage />
         </Feature>
         <Feature
-          icon={Sparkles}
+          icon={TakaMiniIcon}
           category="Asisten pemilik"
           title="Taka Copilot AI"
           description="Tanyakan menu mana yang merugi dari data resep, atau minta estimasi berat bersih sebelum membeli bahan baru."

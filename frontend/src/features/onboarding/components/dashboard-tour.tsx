@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles, X } from 'lucide-react';
-import { TakaMascot } from '@/components/brand/taka-mascot';
+import { ArrowLeft, ArrowRight, CheckCircle2, X } from 'lucide-react';
+import { TakaMascot, TakaMiniIcon } from '@/components/brand/taka-mascot';
 import { Button } from '@/components/ui/button';
 
 export interface TourStep {
@@ -198,19 +198,28 @@ function DashboardTourSession({
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    let scrollRaf = 0;
+    const scheduleSync = () => {
+      if (scrollRaf) return;
+      scrollRaf = window.requestAnimationFrame(() => {
+        scrollRaf = 0;
+        syncSpotlight();
+      });
+    };
     const raf = window.requestAnimationFrame(syncSpotlight);
     const t1 = window.setTimeout(syncSpotlight, 160);
     const t2 = window.setTimeout(syncSpotlight, 420);
     const t3 = window.setTimeout(syncSpotlight, 720);
-    window.addEventListener('resize', syncSpotlight);
-    window.addEventListener('scroll', syncSpotlight, { passive: true });
+    window.addEventListener('resize', scheduleSync);
+    window.addEventListener('scroll', scheduleSync, { passive: true });
     return () => {
       window.cancelAnimationFrame(raf);
+      window.cancelAnimationFrame(scrollRaf);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
-      window.removeEventListener('resize', syncSpotlight);
-      window.removeEventListener('scroll', syncSpotlight);
+      window.removeEventListener('resize', scheduleSync);
+      window.removeEventListener('scroll', scheduleSync);
     };
   }, [stepIdx, currentStep.targetSelector, syncSpotlight]);
 
@@ -289,7 +298,7 @@ function DashboardTourSession({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full bg-[var(--fy-100)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--fy-accent-ink)]">
-                    <Sparkles className="h-3 w-3" />
+                    <TakaMiniIcon className="h-3.5 w-3.5" />
                     {currentStep.badge}
                   </span>
                   <span className="text-[11.5px] font-medium text-[var(--fy-faint)] num-tabular">
@@ -340,7 +349,7 @@ function DashboardTourSession({
                   aria-selected={idx === stepIdx}
                   aria-label={`Langkah ${idx + 1}: ${s.badge}`}
                   onClick={() => setStepIdx(idx)}
-                  className={`h-2 rounded-full transition-all cursor-pointer fy-focus-ring ${
+                  className={`h-2 rounded-full transition-[width,background-color] duration-200 cursor-pointer fy-focus-ring ${
                     idx === stepIdx
                       ? 'w-6 bg-[#1d7347] dark:bg-[#7bd93a]'
                       : 'w-2 bg-[var(--border)] hover:bg-[var(--fy-faint)]'

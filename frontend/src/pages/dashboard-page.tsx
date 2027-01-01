@@ -6,7 +6,6 @@ import { toast } from 'sonner';
 import { updateWorkspaceSettingsRequest } from '@/features/auth/api/auth-api';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import {
-  BENTO_EASE,
   DashboardAnalyticsRow,
   DashboardKpiGrid,
   DashboardLedgerHealthRow,
@@ -25,6 +24,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ModalOverlay } from '@/components/ui/modal-overlay';
 import type { PillBarItem } from '@/components/ui/pill-bar-chart';
+
+const BENTO_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 function shortMenuLabel(name: string): string {
   const lower = name.toLowerCase();

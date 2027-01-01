@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
 import {
@@ -16,6 +16,7 @@ import { AppTopBar } from '@/components/layout/app-top-bar';
 import { StaffManagementModal } from '@/features/auth/components/staff-management-modal';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { TakaCopilotModal } from '@/features/copilot/components/taka-copilot-panel';
+import { useDialogFocus } from '@/hooks/use-dialog-focus';
 import { cn } from '@/lib/utils';
 
 const OWNER_PRIMARY_LINKS: ShellNavItem[] = [
@@ -97,12 +98,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotInitialQuery, setCopilotInitialQuery] = useState('');
   const [staffModalOpen, setStaffModalOpen] = useState(false);
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
 
   const isOwner = user?.role === 'OWNER';
   const isDesktop = useSyncExternalStore(subscribeDesktop, () => desktop.matches);
   const copilotLabel = isOwner ? 'Tanya Taka' : 'Asisten Dapur';
   const mobileTabs = isOwner ? OWNER_PRIMARY_LINKS : STAFF_LINKS;
   const allNavItems = isOwner ? [...OWNER_PRIMARY_LINKS, ...OWNER_SECONDARY_LINKS] : STAFF_LINKS;
+
+  useDialogFocus(!isDesktop && mobileOpen, mobileDrawerRef);
 
   const openCopilotWith = (initial = '') => {
     setCopilotInitialQuery(initial);
@@ -111,9 +115,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.repeat && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        openCopilotWith('');
+        setCopilotOpen(prev => {
+          if (prev) {
+            setCopilotInitialQuery('');
+            return false;
+          }
+          setCopilotInitialQuery('');
+          return true;
+        });
+      } else if (e.key === 'Escape' && mobileOpen) {
+        setMobileOpen(false);
       }
     };
     const onOpenStaff = () => setStaffModalOpen(true);
@@ -123,7 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('taka:open-staff-modal', onOpenStaff);
     };
-  }, []);
+  }, [mobileOpen]);
 
   const handleLogout = async () => {
     await logout();
@@ -168,11 +181,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             }}
           >
             <m.div
+              ref={mobileDrawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu navigasi"
+              tabIndex={-1}
               initial={{ x: -290 }}
               animate={{ x: 0 }}
               exit={{ x: -290 }}
               transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-              className="w-[268px] max-w-[84vw] h-full"
+              className="w-[268px] max-w-[84vw] h-full outline-none"
             >
               {sidebar}
             </m.div>

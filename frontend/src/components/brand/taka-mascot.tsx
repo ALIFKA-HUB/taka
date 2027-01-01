@@ -17,6 +17,63 @@ const MOOD_IMAGES: Record<TakaMood, string> = {
   panic: takaPanicImg,
 };
 
+interface TakaMiniIconProps {
+  size?: number | string;
+  className?: string;
+  'aria-hidden'?: boolean | 'true' | 'false';
+}
+
+/**
+ * Cute custom Taka mini mascot glyph (plump smiling seed-bean with twin-leaf
+ * balance scale) replacing generic AI sparkle icons across buttons and badges.
+ */
+export function TakaMiniIcon({
+  size = 16,
+  className,
+  'aria-hidden': ariaHidden = true,
+}: TakaMiniIconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden={ariaHidden}
+      className={cn('shrink-0', className)}
+    >
+      {/* Balance beam + stem */}
+      <path
+        d="M12 7.2V3.3M6.8 4.2h10.4"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+      {/* Twin cute leaf-weights */}
+      <circle cx="5.9" cy="6.2" r="1.55" fill="currentColor" />
+      <circle cx="18.1" cy="6.2" r="1.55" fill="currentColor" />
+      {/* Plump Taka bean-drop body */}
+      <path
+        d="M12 7.2c-4.1 0-6.8 3.6-6.8 8.05C5.2 19.35 8.1 21.8 12 21.8s6.8-2.45 6.8-6.55C18.8 10.8 16.1 7.2 12 7.2Z"
+        fill="currentColor"
+        fillOpacity="0.16"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinejoin="round"
+      />
+      {/* Kawaii dot eyes + happy smile */}
+      <circle cx="9.45" cy="14.4" r="1.25" fill="currentColor" />
+      <circle cx="14.55" cy="14.4" r="1.25" fill="currentColor" />
+      <path
+        d="M10.1 17.25c.55.9 1.25 1.3 1.9 1.3s1.35-.4 1.9-1.3"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 interface TakaLogoMarkProps {
   className?: string;
   size?: number;

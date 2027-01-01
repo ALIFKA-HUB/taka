@@ -11,10 +11,9 @@ import {
   Pencil,
   Play,
   Sliders,
-  Sparkles,
   UtensilsCrossed,
 } from 'lucide-react';
-import { TakaLogoMark } from '@/components/brand/taka-mascot';
+import { TakaLogoMark, TakaMiniIcon } from '@/components/brand/taka-mascot';
 import { formatIDR, formatPct } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -214,7 +213,7 @@ function ShowcaseSidebar({
         )}
       >
         <span className="inline-flex items-center gap-1.5 truncate">
-          <Sparkles size={13} className="text-[#1d7347] dark:text-[#7daa8d]" />
+          <TakaMiniIcon size={15} className="text-[#1d7347] dark:text-[#7daa8d]" />
           Tanya Taka
         </span>
         <span className="font-mono text-[10px] text-[var(--fy-faint)]">Ctrl+K</span>
@@ -409,15 +408,14 @@ function ShowcaseAnalyticsRow({
                   aria-label={`${item.label}: margin ${formatPct(item.marginPct)}`}
                   onClick={() => onSelectIdx(idx)}
                   onPointerEnter={() => onSelectIdx(idx)}
-                  style={{ height: `${heightPct}%` }}
                   className={cn(
                     FOCUS,
-                    'relative self-end w-full min-h-[30px] rounded-full overflow-hidden cursor-pointer'
+                    'relative self-end h-full w-full min-h-[30px] rounded-full overflow-hidden cursor-pointer'
                   )}
                 >
                   <m.span
-                    layout
-                    transition={{ duration: reduce ? 0 : 0.38, ease: EASE }}
+                    animate={{ y: `${100 - heightPct}%` }}
+                    transition={{ duration: reduce ? 0 : 0.34, ease: EASE }}
                     className={cn(
                       'block h-full w-full rounded-full transition-[filter] hover:brightness-105',
                       fillClass

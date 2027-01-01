@@ -148,7 +148,10 @@ export function StaffManagementModal({ open, onClose }: StaffManagementModalProp
           </div>
 
           {formError && (
-            <div className="rounded-[12px] bg-[var(--fy-rose-bg)] px-3 py-2 text-[12.5px] font-medium text-[var(--fy-rose)]">
+            <div
+              role="alert"
+              className="rounded-[12px] bg-[var(--fy-rose-bg)] px-3 py-2 text-[12.5px] font-medium text-[var(--fy-rose)]"
+            >
               {formError}
             </div>
           )}

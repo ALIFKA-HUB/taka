@@ -14,11 +14,10 @@ import {
   Search,
   ShieldCheck,
   Sliders,
-  Sparkles,
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
-import { TakaMascot } from '@/components/brand/taka-mascot';
+import { TakaMascot, TakaMiniIcon } from '@/components/brand/taka-mascot';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,7 +38,7 @@ const STATUS_TABS: Array<{ key: 'ALL' | MarginStatus; label: string }> = [
 ];
 
 const PASTEL_SWATCHES = ['#f4c9b4', '#cdeccf', '#cfd6f7', '#f5deb3', '#d5eae2'];
-export const BENTO_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const BENTO_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export interface DashboardKpis {
   total: number;
@@ -107,7 +106,7 @@ export function DashboardQuickStartCard({
             <TakaMascot mood="happy" size={54} label="Taka menyambut usaha baru" />
             <div>
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--fy-100)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--fy-accent-ink)]">
-                <Sparkles className="h-3 w-3" />
+                <TakaMiniIcon className="h-3.5 w-3.5" />
                 Usaha Baru Siap Diisi
               </span>
               <h2 className="mt-1 text-[20px] font-semibold tracking-[-0.025em] text-[var(--foreground)]">
@@ -867,9 +866,7 @@ export function DashboardMenuTable({
                       </td>
                       <td
                         className={`py-3.5 px-3 text-right text-[13.5px] font-medium whitespace-nowrap num-tabular ${
-                          rec.margin_idr <= 0
-                            ? 'text-[var(--fy-rose)]'
-                            : 'text-[var(--foreground)]'
+                          rec.margin_idr <= 0 ? 'text-[var(--fy-rose)]' : 'text-[var(--foreground)]'
                         }`}
                       >
                         {formatIDR(rec.margin_idr)}

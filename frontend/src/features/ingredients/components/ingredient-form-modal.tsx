@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { AlertCircle, AlertTriangle, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { TakaMascot } from '@/components/brand/taka-mascot';
+import { TakaMascot, TakaMiniIcon } from '@/components/brand/taka-mascot';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { ModalOverlay } from '@/components/ui/modal-overlay';
@@ -226,7 +226,7 @@ function IngredientFormBody({ editing, onClose, onSaved }: Omit<IngredientFormMo
               {estimatingYield ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
               ) : (
-                <Sparkles className="h-3 w-3" />
+                <TakaMiniIcon className="h-3.5 w-3.5" />
               )}
               Estimasi Taka
             </button>

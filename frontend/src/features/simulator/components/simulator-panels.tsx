@@ -1,27 +1,22 @@
-import type { CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Coffee,
   Flame,
   Loader2,
   Sliders,
-  Sparkles,
 } from 'lucide-react';
-import { TakaMascot, type TakaMood } from '@/components/brand/taka-mascot';
+import { TakaMascot, TakaMiniIcon, type TakaMood } from '@/components/brand/taka-mascot';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/input';
 import { MarginStatusBadge } from '@/components/ui/margin-status-badge';
 import { ModalOverlay } from '@/components/ui/modal-overlay';
 import { formatDeltaPP, formatIDR, formatInt, formatPct, formatSignedIDR } from '@/lib/format';
-import type {
-  CopilotResponse,
-  Ingredient,
-  PriceShockResponse,
-  SimulatedRecipe,
-} from '@/types/api';
+import type { CopilotResponse, Ingredient, PriceShockResponse, SimulatedRecipe } from '@/types/api';
 
 function sliderColorForPct(pct: number): string {
   if (pct >= 40) return '#c23b3b';
@@ -57,6 +52,69 @@ function copilotSubtitleForSheet(copilotAdvice: CopilotResponse | null): string 
   if (copilotAdvice?.source === 'groq') return `Groq · ${copilotAdvice.model ?? 'Live'}`;
   return 'Analisis harga, porsi & bundling';
 }
+
+const ShockSliderRow = memo(function ShockSliderRow({
+  ing,
+  pct,
+  onSetShock,
+}: {
+  ing: Ingredient;
+  pct: number;
+  onSetShock: (id: number, pct: number) => void;
+}) {
+  const simPrice = Math.round(ing.current_price_idr * (1 + pct / 100));
+  const sliderFillPct = ((pct + 20) / 120) * 100;
+
+  return (
+    <div
+      className={`rounded-[14px] p-3.5 transition-colors ${
+        pct !== 0
+          ? 'bg-[var(--fy-100)]/75 shadow-[inset_0_0_0_1.5px_var(--fy-outline-stroke)]'
+          : 'bg-[var(--muted)]'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <label
+          htmlFor={`slider-${ing.id}`}
+          className="text-[13.5px] font-medium text-[var(--foreground)] truncate"
+        >
+          {ing.name}
+        </label>
+        <span
+          className={`rounded-[6px] px-2 py-0.5 text-[11px] font-medium num-tabular shadow-[inset_0_0_0_1px_currentColor] ${shockBadgeClass(pct)}`}
+        >
+          {pct > 0 ? `+${pct}%` : `${pct}%`}
+        </span>
+      </div>
+
+      <div className="flex items-center justify-between text-[12px] text-[var(--muted-foreground)] mt-1 num-tabular">
+        <span>
+          {formatIDR(ing.current_price_idr)} →{' '}
+          <strong className="font-medium text-[var(--foreground)]">{formatIDR(simPrice)}</strong>/
+          {ing.purchase_unit}
+        </span>
+        <span>Yield {formatPct(ing.yield_pct)}</span>
+      </div>
+
+      <input
+        id={`slider-${ing.id}`}
+        type="range"
+        min={-20}
+        max={100}
+        step={5}
+        value={pct}
+        style={
+          {
+            '--slider-pct': `${sliderFillPct}%`,
+            '--slider-color': sliderColorForPct(pct),
+          } as CSSProperties
+        }
+        onChange={e => onSetShock(ing.id, Number(e.target.value))}
+        className="takar-slider w-full mt-2.5"
+      />
+    </div>
+  );
+});
 
 export function ShockControlsPanel({
   ingredients,
@@ -139,7 +197,7 @@ export function ShockControlsPanel({
             }
             className="w-full flex items-center gap-2.5 rounded-[14px] bg-[var(--muted)] px-3.5 py-2.5 text-left text-[13px] font-medium text-[var(--foreground)] hover:bg-[var(--fy-100)] transition-[background-color,transform] cursor-pointer active:scale-[0.98]"
           >
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--fy-accent-ink)]" />
+            <Coffee className="h-3.5 w-3.5 shrink-0 text-[var(--fy-accent-ink)]" />
             <span>Biji Kopi (+20%) &amp; Susu UHT (+15%)</span>
           </button>
         </div>
@@ -165,64 +223,14 @@ export function ShockControlsPanel({
               </Link>
             </div>
           ) : (
-            ingredients.map(ing => {
-              const pct = shockMap[ing.id] ?? 0;
-              const simPrice = Math.round(ing.current_price_idr * (1 + pct / 100));
-              const sliderFillPct = ((pct + 20) / 120) * 100;
-
-              return (
-                <div
-                  key={ing.id}
-                  className={`rounded-[14px] p-3.5 transition-colors ${
-                    pct !== 0
-                      ? 'bg-[var(--fy-100)]/75 shadow-[inset_0_0_0_1.5px_var(--fy-outline-stroke)]'
-                      : 'bg-[var(--muted)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor={`slider-${ing.id}`}
-                      className="text-[13.5px] font-medium text-[var(--foreground)] truncate"
-                    >
-                      {ing.name}
-                    </label>
-                    <span
-                      className={`rounded-[6px] px-2 py-0.5 text-[11px] font-medium num-tabular shadow-[inset_0_0_0_1px_currentColor] ${shockBadgeClass(pct)}`}
-                    >
-                      {pct > 0 ? `+${pct}%` : `${pct}%`}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[12px] text-[var(--muted-foreground)] mt-1 num-tabular">
-                    <span>
-                      {formatIDR(ing.current_price_idr)} →{' '}
-                      <strong className="font-medium text-[var(--foreground)]">
-                        {formatIDR(simPrice)}
-                      </strong>
-                      /{ing.purchase_unit}
-                    </span>
-                    <span>Yield {formatPct(ing.yield_pct)}</span>
-                  </div>
-
-                  <input
-                    id={`slider-${ing.id}`}
-                    type="range"
-                    min={-20}
-                    max={100}
-                    step={5}
-                    value={pct}
-                    style={
-                      {
-                        '--slider-pct': `${sliderFillPct}%`,
-                        '--slider-color': sliderColorForPct(pct),
-                      } as CSSProperties
-                    }
-                    onChange={e => onSetShock(ing.id, Number(e.target.value))}
-                    className="takar-slider w-full mt-2.5"
-                  />
-                </div>
-              );
-            })
+            ingredients.map(ing => (
+              <ShockSliderRow
+                key={ing.id}
+                ing={ing}
+                pct={shockMap[ing.id] ?? 0}
+                onSetShock={onSetShock}
+              />
+            ))
           )}
         </div>
       </CardContent>
@@ -230,7 +238,7 @@ export function ShockControlsPanel({
   );
 }
 
-export function SimulatorKpiStrip({
+export const SimulatorKpiStrip = memo(function SimulatorKpiStrip({
   summary,
   isInitialLoading,
 }: {
@@ -312,6 +320,77 @@ export function SimulatorKpiStrip({
       </Card>
     </div>
   );
+});
+
+function deltaToneClass(isBad: boolean): string {
+  return isBad ? 'text-[var(--fy-rose)]' : 'text-[var(--fy-accent-ink)]';
+}
+
+function formatBepUnits(units: number | null): string {
+  return units !== null ? formatInt(units) : '∞';
+}
+
+function formatDeltaBep(delta: number | null): string | null {
+  if (delta === null || delta === 0) return null;
+  return `${delta > 0 ? '+' : ''}${formatInt(delta)} porsi`;
+}
+
+function RecipeImpactMetrics({ rec }: { rec: SimulatedRecipe }) {
+  const bepDeltaText = formatDeltaBep(rec.delta_bep_units);
+
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-[1.45fr_1.15fr_0.9fr_0.95fr] gap-3 text-[12.5px] num-tabular">
+      <div>
+        <span className="text-[var(--fy-faint)] block text-[11.5px]">HPP Riil</span>
+        <span className="font-medium text-[var(--foreground)] whitespace-nowrap">
+          {formatIDR(rec.base_hpp_idr)} → {formatIDR(rec.sim_hpp_idr)}
+        </span>
+        {rec.delta_hpp_idr !== 0 && (
+          <span className={`block font-medium ${deltaToneClass(rec.delta_hpp_idr > 0)}`}>
+            {formatSignedIDR(rec.delta_hpp_idr)}
+          </span>
+        )}
+      </div>
+
+      <div>
+        <span className="text-[var(--fy-faint)] block text-[11.5px]">Margin Kotor</span>
+        <span className="font-semibold text-[var(--foreground)]">
+          {formatPct(rec.base_margin_pct)} → {formatPct(rec.sim_margin_pct)}
+        </span>
+        {rec.delta_margin_pct !== 0 && (
+          <span className={`block font-medium ${deltaToneClass(rec.delta_margin_pct < 0)}`}>
+            {formatDeltaPP(rec.delta_margin_pct)}
+          </span>
+        )}
+      </div>
+
+      <div>
+        <span className="text-[var(--fy-faint)] block text-[11.5px]">Laba / Porsi</span>
+        <span
+          className={`font-medium ${
+            rec.sim_margin_idr <= 0 ? 'text-[var(--fy-rose)]' : 'text-[var(--foreground)]'
+          }`}
+        >
+          {formatIDR(rec.sim_margin_idr)}
+        </span>
+        <span className="block text-[11.5px] text-[var(--muted-foreground)]">
+          Target {formatPct(rec.target_margin_pct)}
+        </span>
+      </div>
+
+      <div>
+        <span className="text-[var(--fy-faint)] block text-[11.5px]">BEP Bulanan</span>
+        <span className="font-medium text-[var(--foreground)]">
+          {formatBepUnits(rec.base_bep_units)} → {formatBepUnits(rec.sim_bep_units)}
+        </span>
+        {bepDeltaText && (
+          <span className={`block font-medium ${deltaToneClass((rec.delta_bep_units ?? 0) > 0)}`}>
+            {bepDeltaText}
+          </span>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function RecipeImpactRow({
@@ -354,75 +433,7 @@ function RecipeImpactRow({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-[1.45fr_1.15fr_0.9fr_0.95fr] gap-3 text-[12.5px] num-tabular">
-            <div>
-              <span className="text-[var(--fy-faint)] block text-[11.5px]">HPP Riil</span>
-              <span className="font-medium text-[var(--foreground)] whitespace-nowrap">
-                {formatIDR(rec.base_hpp_idr)} → {formatIDR(rec.sim_hpp_idr)}
-              </span>
-              {rec.delta_hpp_idr !== 0 && (
-                <span
-                  className={`block font-medium ${
-                    rec.delta_hpp_idr > 0 ? 'text-[var(--fy-rose)]' : 'text-[var(--fy-accent-ink)]'
-                  }`}
-                >
-                  {formatSignedIDR(rec.delta_hpp_idr)}
-                </span>
-              )}
-            </div>
-
-            <div>
-              <span className="text-[var(--fy-faint)] block text-[11.5px]">Margin Kotor</span>
-              <span className="font-semibold text-[var(--foreground)]">
-                {formatPct(rec.base_margin_pct)} → {formatPct(rec.sim_margin_pct)}
-              </span>
-              {rec.delta_margin_pct !== 0 && (
-                <span
-                  className={`block font-medium ${
-                    rec.delta_margin_pct < 0
-                      ? 'text-[var(--fy-rose)]'
-                      : 'text-[var(--fy-accent-ink)]'
-                  }`}
-                >
-                  {formatDeltaPP(rec.delta_margin_pct)}
-                </span>
-              )}
-            </div>
-
-            <div>
-              <span className="text-[var(--fy-faint)] block text-[11.5px]">Laba / Porsi</span>
-              <span
-                className={`font-medium ${
-                  rec.sim_margin_idr <= 0 ? 'text-[var(--fy-rose)]' : 'text-[var(--foreground)]'
-                }`}
-              >
-                {formatIDR(rec.sim_margin_idr)}
-              </span>
-              <span className="block text-[11.5px] text-[var(--muted-foreground)]">
-                Target {formatPct(rec.target_margin_pct)}
-              </span>
-            </div>
-
-            <div>
-              <span className="text-[var(--fy-faint)] block text-[11.5px]">BEP Bulanan</span>
-              <span className="font-medium text-[var(--foreground)]">
-                {rec.base_bep_units !== null ? formatInt(rec.base_bep_units) : '∞'} →{' '}
-                {rec.sim_bep_units !== null ? formatInt(rec.sim_bep_units) : '∞'}
-              </span>
-              {rec.delta_bep_units !== null && rec.delta_bep_units !== 0 && (
-                <span
-                  className={`block font-medium ${
-                    rec.delta_bep_units > 0
-                      ? 'text-[var(--fy-rose)]'
-                      : 'text-[var(--fy-accent-ink)]'
-                  }`}
-                >
-                  {rec.delta_bep_units > 0 ? '+' : ''}
-                  {formatInt(rec.delta_bep_units)} porsi
-                </span>
-              )}
-            </div>
-          </div>
+          <RecipeImpactMetrics rec={rec} />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -445,7 +456,7 @@ function RecipeImpactRow({
   );
 }
 
-export function RecipeImpactList({
+export const RecipeImpactList = memo(function RecipeImpactList({
   recipes,
   isInitialLoading,
   onOpenRecommendation,
@@ -483,6 +494,191 @@ export function RecipeImpactList({
       )}
     </Card>
   );
+});
+
+function OptionAPriceCard({
+  rec,
+  applyingPrice,
+  onApplyPrice,
+}: {
+  rec: SimulatedRecipe;
+  applyingPrice: boolean;
+  onApplyPrice: (rec: SimulatedRecipe) => void;
+}) {
+  const priceOpt = rec.recommendations.price_option;
+  if (!priceOpt) return null;
+
+  return (
+    <div className="fy-hero p-5 space-y-3">
+      <div className="relative z-10 flex items-center justify-between">
+        <span className="rounded-[6px] px-2.5 py-0.5 text-[11px] font-medium text-[#b9e6cb] shadow-[inset_0_0_0_1px_rgb(185_230_203/0.5)]">
+          Opsi A · Disarankan
+        </span>
+        <span className="text-[12px] text-[#b9e6cb]">Bulat Rp500</span>
+      </div>
+      <h3 className="relative z-10 text-[18px] font-semibold tracking-[-0.02em] text-[#f1f8f3]">
+        Naikkan Harga Jual ke{' '}
+        <span className="num-tabular text-[#b9e6cb]">
+          {formatIDR(priceOpt.recommended_price_idr)}
+        </span>
+      </h3>
+      <p className="relative z-10 text-[13px] text-[#eef6f1]/90 leading-relaxed num-tabular">
+        Kenaikan{' '}
+        <strong className="font-semibold text-[#f1f8f3]">
+          +{formatIDR(priceOpt.price_increase_idr)}
+        </strong>{' '}
+        menghasilkan laba kotor{' '}
+        <strong className="font-semibold text-[#f1f8f3]">
+          {formatIDR(priceOpt.resulting_margin_idr)}
+        </strong>
+        /porsi dengan margin pulih ke{' '}
+        <strong className="font-semibold text-[#b9e6cb]">
+          {formatPct(priceOpt.resulting_margin_pct)}
+        </strong>{' '}
+        (dijamin ≥ target {formatPct(rec.target_margin_pct)}).
+      </p>
+      <button
+        type="button"
+        onClick={() => onApplyPrice(rec)}
+        disabled={applyingPrice}
+        className="relative z-10 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#f1f8f3] px-5 text-[14px] font-semibold text-[#0d3521] transition-[background-color,transform] duration-200 hover:bg-[#e2ece5] active:scale-[0.97] disabled:opacity-50 cursor-pointer"
+      >
+        {applyingPrice ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Menerapkan Harga...
+          </>
+        ) : (
+          `Terapkan Harga ${formatIDR(priceOpt.recommended_price_idr)}`
+        )}
+      </button>
+    </div>
+  );
+}
+
+function OptionBGramasiCard({ rec, onClose }: { rec: SimulatedRecipe; onClose: () => void }) {
+  const gramOpt = rec.recommendations.gramasi_option;
+  if (!gramOpt) return null;
+
+  return (
+    <div
+      className={`rounded-[16px] p-4 space-y-2.5 ${
+        gramOpt.feasible
+          ? 'bg-[var(--muted)]'
+          : 'bg-[var(--fy-amber-bg)] shadow-[inset_0_0_0_1px_var(--fy-amber)]'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13px] font-medium text-[var(--foreground)]">
+          Opsi B: Efisiensi Gramasi Dominan
+        </span>
+        <span
+          className={`rounded-[6px] px-2 py-0.5 text-[11px] font-medium shadow-[inset_0_0_0_1px_currentColor] ${
+            gramOpt.feasible
+              ? 'bg-[var(--fy-100)] text-[var(--fy-accent-ink)]'
+              : 'bg-[var(--fy-rose-bg)] text-[var(--fy-rose)]'
+          }`}
+        >
+          {gramOpt.feasible ? 'Layak Kuliner' : 'Tidak Disarankan'}
+        </span>
+      </div>
+
+      {gramOpt.feasible ? (
+        <>
+          <h3 className="text-[16px] font-semibold text-[var(--foreground)]">
+            Sesuaikan {gramOpt.ingredient_name}:{' '}
+            <span className="num-tabular">
+              {gramOpt.current_usage_qty} → {gramOpt.recommended_usage_qty} {gramOpt.base_unit}
+            </span>
+          </h3>
+          <p className="text-[13px] text-[var(--muted-foreground)] leading-relaxed num-tabular">
+            Pengurangan{' '}
+            <strong className="font-medium text-[var(--foreground)]">
+              -{gramOpt.reduction_qty} {gramOpt.base_unit} (-{formatPct(gramOpt.reduction_pct ?? 0)}
+              )
+            </strong>{' '}
+            menurunkan HPP ke{' '}
+            <strong className="font-medium text-[var(--foreground)]">
+              {formatIDR(gramOpt.resulting_hpp_idr ?? 0)}
+            </strong>{' '}
+            dan memulihkan margin ke{' '}
+            <strong className="font-semibold text-[var(--fy-accent-ink)]">
+              {formatPct(gramOpt.resulting_margin_pct ?? 0)}
+            </strong>
+            .
+          </p>
+        </>
+      ) : (
+        <p className="text-[13px] text-[var(--fy-amber)] leading-relaxed">{gramOpt.reason}</p>
+      )}
+
+      <div className="pt-1">
+        <Link to={`/recipes/${rec.recipe_id}`} onClick={onClose}>
+          <Button variant="outline" size="sm" className="w-full">
+            Buka Editor Resep Ini
+          </Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function CopilotStrategyCard({
+  rec,
+  copilotAdvice,
+  loadingAdvice,
+  onAskCopilot,
+}: {
+  rec: SimulatedRecipe;
+  copilotAdvice: CopilotResponse | null;
+  loadingAdvice: boolean;
+  onAskCopilot: (rec: SimulatedRecipe) => void;
+}) {
+  return (
+    <div className="rounded-[16px] bg-[var(--muted)] p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <TakaMascot
+            mood={copilotMoodForSheet(loadingAdvice, copilotAdvice, rec.sim_status)}
+            size={36}
+            label="Saran Taka Copilot"
+          />
+          <div>
+            <p className="text-[13.5px] font-medium text-[var(--foreground)]">
+              Saran Taktis Taka Copilot
+            </p>
+            <p className="text-[11.5px] text-[var(--muted-foreground)]">
+              {copilotSubtitleForSheet(copilotAdvice)}
+            </p>
+          </div>
+        </div>
+        {!copilotAdvice && (
+          <Button variant="chip" onClick={() => onAskCopilot(rec)} disabled={loadingAdvice}>
+            {loadingAdvice ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <TakaMiniIcon className="h-4 w-4" />
+            )}
+            Tanya Taka
+          </Button>
+        )}
+      </div>
+
+      {copilotAdvice && (
+        <div className="space-y-2 text-[12.5px] text-[var(--muted-foreground)] leading-relaxed border-t border-[var(--border)] pt-2.5">
+          <p className="font-medium text-[var(--foreground)]">{copilotAdvice.answer}</p>
+          <ul className="space-y-1">
+            {copilotAdvice.bullets.map(b => (
+              <li key={b} className="flex items-start gap-2">
+                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#1d7347] dark:bg-[#7daa8d] shrink-0" />
+                <span>{b}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function RecommendationSheet({
@@ -502,9 +698,6 @@ export function RecommendationSheet({
   onApplyPrice: (rec: SimulatedRecipe) => void;
   onAskCopilot: (rec: SimulatedRecipe) => void;
 }) {
-  const priceOpt = selectedRecipe?.recommendations.price_option;
-  const gramOpt = selectedRecipe?.recommendations.gramasi_option;
-
   return (
     <ModalOverlay
       open={selectedRecipe !== null}
@@ -537,165 +730,18 @@ export function RecommendationSheet({
             </div>
           </div>
 
-          {priceOpt && (
-            <div className="fy-hero p-5 space-y-3">
-              <div className="relative z-10 flex items-center justify-between">
-                <span className="rounded-[6px] px-2.5 py-0.5 text-[11px] font-medium text-[#b9e6cb] shadow-[inset_0_0_0_1px_rgb(185_230_203/0.5)]">
-                  Opsi A · Disarankan
-                </span>
-                <span className="text-[12px] text-[#b9e6cb]">Bulat Rp500</span>
-              </div>
-              <h3 className="relative z-10 text-[18px] font-semibold tracking-[-0.02em] text-[#f1f8f3]">
-                Naikkan Harga Jual ke{' '}
-                <span className="num-tabular text-[#b9e6cb]">
-                  {formatIDR(priceOpt.recommended_price_idr)}
-                </span>
-              </h3>
-              <p className="relative z-10 text-[13px] text-[#eef6f1]/90 leading-relaxed num-tabular">
-                Kenaikan{' '}
-                <strong className="font-semibold text-[#f1f8f3]">
-                  +{formatIDR(priceOpt.price_increase_idr)}
-                </strong>{' '}
-                menghasilkan laba kotor{' '}
-                <strong className="font-semibold text-[#f1f8f3]">
-                  {formatIDR(priceOpt.resulting_margin_idr)}
-                </strong>
-                /porsi dengan margin pulih ke{' '}
-                <strong className="font-semibold text-[#b9e6cb]">
-                  {formatPct(priceOpt.resulting_margin_pct)}
-                </strong>{' '}
-                (dijamin ≥ target {formatPct(selectedRecipe.target_margin_pct)}).
-              </p>
-              <button
-                type="button"
-                onClick={() => onApplyPrice(selectedRecipe)}
-                disabled={applyingPrice}
-                className="relative z-10 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#f1f8f3] px-5 text-[14px] font-semibold text-[#0d3521] transition-[background-color,transform] duration-200 hover:bg-[#e2ece5] active:scale-[0.97] disabled:opacity-50 cursor-pointer"
-              >
-                {applyingPrice ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Menerapkan Harga...
-                  </>
-                ) : (
-                  `Terapkan Harga ${formatIDR(priceOpt.recommended_price_idr)}`
-                )}
-              </button>
-            </div>
-          )}
-
-          {gramOpt && (
-            <div
-              className={`rounded-[16px] p-4 space-y-2.5 ${
-                gramOpt.feasible
-                  ? 'bg-[var(--muted)]'
-                  : 'bg-[var(--fy-amber-bg)] shadow-[inset_0_0_0_1px_var(--fy-amber)]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-medium text-[var(--foreground)]">
-                  Opsi B: Efisiensi Gramasi Dominan
-                </span>
-                <span
-                  className={`rounded-[6px] px-2 py-0.5 text-[11px] font-medium shadow-[inset_0_0_0_1px_currentColor] ${
-                    gramOpt.feasible
-                      ? 'bg-[var(--fy-100)] text-[var(--fy-accent-ink)]'
-                      : 'bg-[var(--fy-rose-bg)] text-[var(--fy-rose)]'
-                  }`}
-                >
-                  {gramOpt.feasible ? 'Layak Kuliner' : 'Tidak Disarankan'}
-                </span>
-              </div>
-
-              {gramOpt.feasible ? (
-                <>
-                  <h3 className="text-[16px] font-semibold text-[var(--foreground)]">
-                    Sesuaikan {gramOpt.ingredient_name}:{' '}
-                    <span className="num-tabular">
-                      {gramOpt.current_usage_qty} → {gramOpt.recommended_usage_qty}{' '}
-                      {gramOpt.base_unit}
-                    </span>
-                  </h3>
-                  <p className="text-[13px] text-[var(--muted-foreground)] leading-relaxed num-tabular">
-                    Pengurangan{' '}
-                    <strong className="font-medium text-[var(--foreground)]">
-                      -{gramOpt.reduction_qty} {gramOpt.base_unit} (-
-                      {formatPct(gramOpt.reduction_pct ?? 0)})
-                    </strong>{' '}
-                    menurunkan HPP ke{' '}
-                    <strong className="font-medium text-[var(--foreground)]">
-                      {formatIDR(gramOpt.resulting_hpp_idr ?? 0)}
-                    </strong>{' '}
-                    dan memulihkan margin ke{' '}
-                    <strong className="font-semibold text-[var(--fy-accent-ink)]">
-                      {formatPct(gramOpt.resulting_margin_pct ?? 0)}
-                    </strong>
-                    .
-                  </p>
-                </>
-              ) : (
-                <p className="text-[13px] text-[var(--fy-amber)] leading-relaxed">
-                  {gramOpt.reason}
-                </p>
-              )}
-
-              <div className="pt-1">
-                <Link to={`/recipes/${selectedRecipe.recipe_id}`} onClick={onClose}>
-                  <Button variant="outline" size="sm" className="w-full">
-                    Buka Editor Resep Ini
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          )}
-
-          <div className="rounded-[16px] bg-[var(--muted)] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <TakaMascot
-                  mood={copilotMoodForSheet(loadingAdvice, copilotAdvice, selectedRecipe.sim_status)}
-                  size={36}
-                  label="Saran Taka Copilot"
-                />
-                <div>
-                  <p className="text-[13.5px] font-medium text-[var(--foreground)]">
-                    Saran Taktis Taka Copilot
-                  </p>
-                  <p className="text-[11.5px] text-[var(--muted-foreground)]">
-                    {copilotSubtitleForSheet(copilotAdvice)}
-                  </p>
-                </div>
-              </div>
-              {!copilotAdvice && (
-                <Button
-                  variant="chip"
-                  onClick={() => onAskCopilot(selectedRecipe)}
-                  disabled={loadingAdvice}
-                >
-                  {loadingAdvice ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
-                  )}
-                  Tanya Taka
-                </Button>
-              )}
-            </div>
-
-            {copilotAdvice && (
-              <div className="space-y-2 text-[12.5px] text-[var(--muted-foreground)] leading-relaxed border-t border-[var(--border)] pt-2.5">
-                <p className="font-medium text-[var(--foreground)]">{copilotAdvice.answer}</p>
-                <ul className="space-y-1">
-                  {copilotAdvice.bullets.map(b => (
-                    <li key={b} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#1d7347] dark:bg-[#7daa8d] shrink-0" />
-                      <span>{b}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
+          <OptionAPriceCard
+            rec={selectedRecipe}
+            applyingPrice={applyingPrice}
+            onApplyPrice={onApplyPrice}
+          />
+          <OptionBGramasiCard rec={selectedRecipe} onClose={onClose} />
+          <CopilotStrategyCard
+            rec={selectedRecipe}
+            copilotAdvice={copilotAdvice}
+            loadingAdvice={loadingAdvice}
+            onAskCopilot={onAskCopilot}
+          />
         </div>
       )}
     </ModalOverlay>

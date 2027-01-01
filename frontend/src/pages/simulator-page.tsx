@@ -1,4 +1,13 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { m } from 'motion/react';
 import { ArrowDown, Loader2, RotateCcw } from 'lucide-react';
@@ -118,7 +127,7 @@ export function SimulatorPage() {
   const deferredData = useDeferredValue(data);
   const isStaleRender = data !== deferredData;
 
-  const setIngredientShock = (id: number, pct: number) => {
+  const setIngredientShock = useCallback((id: number, pct: number) => {
     setShockMap(prev => {
       if (pct === 0) {
         const next = { ...prev };
@@ -127,24 +136,27 @@ export function SimulatorPage() {
       }
       return { ...prev, [id]: pct };
     });
-  };
+  }, []);
 
-  const resetSimulation = () => {
+  const resetSimulation = useCallback(() => {
     setShockMap({});
     toast.info('Simulasi dikembalikan ke harga bahan aktual.');
-  };
+  }, []);
 
-  const applyPresetByNames = (label: string, rules: Array<{ keyword: string; pct: number }>) => {
-    const next: Record<number, number> = {};
-    for (const rule of rules) {
-      const match = ingredients.find(i =>
-        i.name.toLowerCase().includes(rule.keyword.toLowerCase())
-      );
-      if (match) next[match.id] = rule.pct;
-    }
-    setShockMap(next);
-    toast.success(`Skenario "${label}" diaktifkan.`);
-  };
+  const applyPresetByNames = useCallback(
+    (label: string, rules: Array<{ keyword: string; pct: number }>) => {
+      const next: Record<number, number> = {};
+      for (const rule of rules) {
+        const match = ingredients.find(i =>
+          i.name.toLowerCase().includes(rule.keyword.toLowerCase())
+        );
+        if (match) next[match.id] = rule.pct;
+      }
+      setShockMap(next);
+      toast.success(`Skenario "${label}" diaktifkan.`);
+    },
+    [ingredients]
+  );
 
   const handleApplyRecommendedPrice = async (rec: SimulatedRecipe) => {
     const recPrice = rec.recommendations.price_option?.recommended_price_idr;
@@ -164,10 +176,10 @@ export function SimulatorPage() {
     }
   };
 
-  const openRecommendationSheet = (rec: SimulatedRecipe) => {
+  const openRecommendationSheet = useCallback((rec: SimulatedRecipe) => {
     setSelectedRecipe(rec);
     setCopilotAdvice(null);
-  };
+  }, []);
 
   const handleAskCopilotStrategy = async (rec: SimulatedRecipe) => {
     setLoadingAdvice(true);

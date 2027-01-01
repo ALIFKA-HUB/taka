@@ -77,6 +77,8 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
     let previous = 0;
     let visible = false;
     let resized = true;
+    let cachedRect: DOMRect | null = null;
+    let rectDirty = true;
 
     function fail() {
       cancelAnimationFrame(frame);
@@ -111,12 +113,14 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
         if (resized) {
           const { clientWidth: width, clientHeight: height } = container;
           if (!width || !height) return;
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+          const maxDpr = width <= 200 ? 1.5 : 2;
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr));
           renderer.setSize(width, height, false);
           camera.right = (1.54 * width) / height;
           camera.left = -camera.right;
           camera.updateProjectionMatrix();
           resized = false;
+          rectDirty = true;
         }
         // Resume on the paused pose without advancing through hidden time.
         const delta =
@@ -150,19 +154,30 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
     }
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
+      cachedRect = entry.boundingClientRect;
+      rectDirty = false;
       resume();
     });
     const resize = new ResizeObserver(() => {
       resized = true;
+      rectDirty = true;
       requestDraw();
     });
+    const markRectDirty = () => {
+      rectDirty = true;
+    };
     intersection.observe(container);
     resize.observe(container);
     invalidate.current = requestDraw;
 
     const point = (event: PointerEvent) => {
       if (!animation || !visible || reduced.matches) return;
-      const rect = container.getBoundingClientRect();
+      if (rectDirty || !cachedRect) {
+        cachedRect = container.getBoundingClientRect();
+        rectDirty = false;
+      }
+      const rect = cachedRect;
+      if (!rect.width || !rect.height) return;
       const range = trackWindowPointer
         ? Math.max(rect.width, window.innerWidth * 0.38)
         : rect.width / 2;
@@ -176,6 +191,7 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
     const pointerTarget = trackWindowPointer ? window : container;
     pointerTarget.addEventListener('pointermove', point as EventListener, { passive: true });
     pointerTarget.addEventListener('pointerleave', reset);
+    window.addEventListener('scroll', markRectDirty, { passive: true });
     canvas.addEventListener('webglcontextlost', fail);
     reduced.addEventListener('change', motionChanged);
     document.addEventListener('visibilitychange', resume);
@@ -186,6 +202,7 @@ export default function TakaStage({ mood, trackWindowPointer, interaction, child
       resize.disconnect();
       pointerTarget.removeEventListener('pointermove', point as EventListener);
       pointerTarget.removeEventListener('pointerleave', reset);
+      window.removeEventListener('scroll', markRectDirty);
       canvas.removeEventListener('webglcontextlost', fail);
       reduced.removeEventListener('change', motionChanged);
       document.removeEventListener('visibilitychange', resume);
