@@ -147,17 +147,33 @@ export function DashboardTour({
     if (currentStep.targetSelector) {
       const el = document.querySelector(currentStep.targetSelector);
       if (el) {
-        el.scrollIntoView({ behavior: 'auto', block: 'start' });
-        window.scrollBy(0, -108);
+        const elRect = el.getBoundingClientRect();
+        const headerOffset = 104;
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        // If element is taller than viewport, align its top below sticky header; otherwise center it nicely.
+        const desiredTop =
+          elRect.height > window.innerHeight - headerOffset - 40
+            ? elRect.top + window.scrollY - headerOffset
+            : elRect.top +
+              window.scrollY -
+              Math.max(headerOffset, (window.innerHeight - elRect.height) / 2);
+        const clampedTop = Math.max(0, Math.min(maxScroll, Math.round(desiredTop)));
+        window.scrollTo({ top: clampedTop, behavior: 'smooth' });
       }
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     const raf = window.requestAnimationFrame(syncSpotlight);
-    const t1 = window.setTimeout(syncSpotlight, 120);
+    const t1 = window.setTimeout(syncSpotlight, 160);
+    const t2 = window.setTimeout(syncSpotlight, 420);
+    const t3 = window.setTimeout(syncSpotlight, 720);
     window.addEventListener('resize', syncSpotlight);
     window.addEventListener('scroll', syncSpotlight, { passive: true });
     return () => {
       window.cancelAnimationFrame(raf);
       window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
       window.removeEventListener('resize', syncSpotlight);
       window.removeEventListener('scroll', syncSpotlight);
     };
@@ -221,11 +237,13 @@ export function DashboardTour({
             />
           )}
 
-          {/* Dock card cleanly to bottom-right when spotlighting so highlighted dashboard section stays visible */}
+          {/* Smartly dock tour card opposite the spotlighted section (top-right when target is near bottom, bottom-right otherwise) */}
           <div
             className={`fixed inset-0 z-[52] flex p-3.5 sm:p-6 pointer-events-none ${
               rect
-                ? 'items-end justify-center sm:justify-end'
+                ? rect.top + rect.height / 2 > window.innerHeight * 0.54
+                  ? 'items-start justify-center sm:justify-end pt-20 sm:pt-24'
+                  : 'items-end justify-center sm:justify-end'
                 : 'items-end sm:items-center justify-center'
             }`}
           >
