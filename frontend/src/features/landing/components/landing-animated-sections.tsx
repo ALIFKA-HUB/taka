@@ -1,5 +1,12 @@
-import { useState, type ComponentType, type ReactNode } from 'react';
-import { m, useReducedMotion } from 'motion/react';
+import { useRef, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  m,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'motion/react';
 import {
   ArrowRight,
   Calculator,
@@ -83,53 +90,120 @@ function Intro({
   );
 }
 
-const pains = [
+interface PainItem {
+  id: string;
+  icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
+  text: ReactNode;
+  scatter: { x: number; y: number; rotate: number };
+}
+
+const pains: PainItem[] = [
   {
+    id: 'yield-loss',
     icon: Flame,
     text: (
       <>
         Susut goreng dan kupas <span className="font-mono font-medium">20%</span> luput dihitung
       </>
     ),
-    tilt: 'md:motion-safe:-rotate-[7deg]',
+    scatter: { x: -46, y: -22, rotate: -13 },
   },
   {
+    id: 'chili-spike',
     icon: TrendingUp,
     text: 'Harga cabai naik, baru sadar saat tutup buku',
-    tilt: 'md:motion-safe:rotate-[3deg]',
+    scatter: { x: 18, y: -30, rotate: 9 },
   },
   {
+    id: 'hpp-leak',
     icon: Eye,
     text: 'File HPP tersebar, staf dapur ikut lihat modal',
-    tilt: 'md:motion-safe:-rotate-[4deg]',
+    scatter: { x: 48, y: -16, rotate: -11 },
   },
   {
+    id: 'bep-missing',
     icon: Calculator,
     text: 'Harga jual sudah dipatok, BEP belum dihitung',
-    tilt: 'md:motion-safe:rotate-[4deg]',
+    scatter: { x: -38, y: 20, rotate: 11 },
   },
   {
+    id: 'supplier-chat',
     icon: MessagesSquare,
     text: 'Riwayat harga pemasok tenggelam di chat',
-    tilt: 'md:motion-safe:-rotate-[3deg]',
+    scatter: { x: 14, y: 28, rotate: -9 },
   },
   {
+    id: 'promo-loss',
     icon: Percent,
     text: 'Diskon promo malah bikin menu rugi',
-    tilt: 'md:motion-safe:rotate-[6deg]',
+    scatter: { x: 42, y: 18, rotate: 12 },
   },
   {
+    id: 'catering-manual',
     icon: Utensils,
     text: 'Tiap pagi hitung ulang porsi katering manual',
-    tilt: 'md:motion-safe:-rotate-[3deg]',
+    scatter: { x: -18, y: 34, rotate: -8 },
   },
 ];
 const headline = 'Hitung HPP masih tebak-tebakan di spreadsheet';
 
-export function PainScatterSection() {
-  const reduce = useReducedMotion();
+function PainPill({
+  item,
+  index,
+  progress,
+  reduce,
+}: {
+  item: PainItem;
+  index: number;
+  progress: MotionValue<number>;
+  reduce: boolean;
+}) {
+  const { icon: Icon, text, scatter } = item;
+  // Hold messy scatter as pills first enter the viewport, then smoothly align into crisp straight rows.
+  const start = 0.12 + index * 0.025;
+  const end = Math.min(0.95, 0.78 + index * 0.025);
+  const x = useTransform(progress, [start, end], [scatter.x, 0]);
+  const y = useTransform(progress, [start, end], [scatter.y, 0]);
+  const rotate = useTransform(progress, [start, end], [scatter.rotate, 0]);
+
   return (
-    <section id="tantangan" className={cn(section, 'bg-[#f4f6f3] dark:bg-[#111712]')}>
+    <m.li
+      style={reduce ? undefined : { x, y, rotate }}
+      className="relative w-full max-w-[380px] hover:z-10 sm:w-auto will-change-transform"
+    >
+      <div
+        className={cn(
+          surface,
+          'flex h-full items-center gap-2.5 rounded-full py-2.5 pr-5 pl-2.5 text-[13px] leading-[1.4] font-semibold shadow-[0_18px_30px_-14px_rgba(8,20,15,0.28)] motion-safe:transition-transform motion-safe:duration-200 motion-safe:hover:-translate-y-[3px] lg:text-[14px] dark:shadow-[0_18px_30px_-14px_rgba(4,10,7,0.8)]'
+        )}
+      >
+        <span className="grid size-8 shrink-0 place-items-center rounded-[12px] bg-[#ef4444] text-white">
+          <Icon aria-hidden size={17} />
+        </span>
+        <span>{text}</span>
+      </div>
+    </m.li>
+  );
+}
+
+export function PainScatterSection() {
+  const reduce = Boolean(useReducedMotion());
+  const listRef = useRef<HTMLUListElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: listRef,
+    offset: ['start 96%', 'center 56%'],
+  });
+  const tidyProgress = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 23,
+    mass: 0.45,
+  });
+
+  return (
+    <section
+      id="tantangan"
+      className={cn(section, 'overflow-x-clip bg-[#f4f6f3] dark:bg-[#111712]')}
+    >
       <Intro
         eyebrow="Masalah HPP harian"
         danger
@@ -156,29 +230,12 @@ export function PainScatterSection() {
         Ayam menyusut saat digoreng, harga cabai berubah tiap minggu. Kalau angka di resep tetap
         sama, berapa laba yang sebenarnya tersisa?
       </Intro>
-      <ul className="mx-auto flex max-w-[1200px] flex-wrap justify-center gap-3 md:gap-x-5 md:gap-y-7 md:py-5">
-        {pains.map(({ text, icon: Icon, tilt }, i) => (
-          <m.li
-            key={tilt + i}
-            initial={reduce ? false : { y: 16, opacity: 0 }}
-            whileInView={{ y: 0, opacity: 1 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ ease, duration: reduce ? 0 : 0.5, delay: reduce ? 0 : i * 0.04 }}
-            className="relative w-full max-w-[380px] hover:z-10 sm:w-auto"
-          >
-            <div
-              className={cn(
-                surface,
-                tilt,
-                'flex h-full items-center gap-2.5 rounded-full py-2.5 pr-5 pl-2.5 text-[13px] leading-[1.4] font-semibold shadow-[0_18px_30px_-14px_rgba(8,20,15,0.28)] motion-safe:transition-transform motion-safe:duration-200 motion-safe:hover:-translate-y-[3px] md:motion-safe:hover:rotate-0 lg:text-[14px] dark:shadow-[0_18px_30px_-14px_rgba(4,10,7,0.8)]'
-              )}
-            >
-              <span className="grid size-8 shrink-0 place-items-center rounded-[12px] bg-[#ef4444] text-white">
-                <Icon aria-hidden size={17} />
-              </span>
-              <span>{text}</span>
-            </div>
-          </m.li>
+      <ul
+        ref={listRef}
+        className="mx-auto flex max-w-[1120px] flex-wrap justify-center gap-3 md:gap-4 md:py-5"
+      >
+        {pains.map((item, i) => (
+          <PainPill key={item.id} item={item} index={i} progress={tidyProgress} reduce={reduce} />
         ))}
       </ul>
     </section>
