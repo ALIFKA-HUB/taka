@@ -37,8 +37,23 @@ function buildSteps(workspaceName: string, ownerName: string, isEmpty: boolean):
         'Langkah 3: Pantau untung bersih dan coba simulasi kenaikan harga di sini.',
       ],
       tip: isEmpty
-        ? 'Karena usahamu masih baru dan kosong, setelah tur singkat ini kamu bisa langsung klik "Tambah Bahan Pertama".'
-        : 'Kamu bisa putar ulang tur ini kapan saja lewat tombol "Tur Panduan" di kanan atas Dasbor.',
+        ? 'Sudah paham cara pakainya? Klik "Lewati Tur" kapan saja. Atau klik "Lanjut" untuk tur singkat 1 menit.'
+        : 'Sudah paham? Klik "Lewati Tur" kapan saja, atau putar ulang nanti lewat tombol "Tur Panduan".',
+    },
+    {
+      id: 'sidebar',
+      targetSelector: '[data-tour="sidebar-nav"], [data-tour="mobile-nav"]',
+      badge: 'Menu Navigasi',
+      title: 'Semua Menu Utama Ada di Sidebar Ini',
+      description:
+        'Dari sini kamu bisa berpindah ke seluruh fitur Taka dan memanggil Asisten Taka AI kapan saja:',
+      bullets: [
+        'Daftar Bahan: catat harga beli bahan mentah di pasar & perkiraan susut masaknya.',
+        'Resep & Takaran: susun takaran per porsi, biaya kemasan, harga jual, & Mode Dapur.',
+        'Simulasi Harga: uji skenario harga bahan naik (mis. ayam +25%) & dapat saran harga jual baru.',
+        'Riwayat Harga & Tim Dapur: catatan perubahan harga otomatis + buat akun staf dapur (0% info modal).',
+        'Maskot 3D Taka (bawah sidebar / Ctrl+K): tanya strategi margin atau suruh Taka bantu input data 1-klik.',
+      ],
     },
     {
       id: 'kpi',
@@ -79,18 +94,18 @@ function buildSteps(workspaceName: string, ownerName: string, isEmpty: boolean):
       ],
     },
     {
-      id: 'copilot-staff',
+      id: 'menu-table',
       targetSelector: '[data-tour="menu-table"]',
       badge: 'Siap Mulai!',
-      title: 'Tabel Menu, Asisten Taka (Ctrl+K) & Tim Dapur',
+      title: 'Rincian Modal & Untung Setiap Menu',
       description:
-        'Di bagian bawah tersedia rincian lengkap modal dan untung tiap menu yang bisa dicari & difilter. Plus dua fitur andalan di sidebar kiri:',
+        'Di bagian paling bawah dasbor ini, semua menu terangkum lengkap dengan modal asli, susut masak, untung per porsi, dan target balik modal:',
       bullets: [
-        'Tanya Taka (Ctrl+K / klik maskot 3D): tanya strategi harga jual, estimasi susut bahan, atau simulasi pakai bahasa sehari-hari.',
-        'Tim Dapur: tambahkan akun khusus staf dapur — mereka hanya melihat takaran masak & SOP, tanpa pernah melihat modal atau untungmu.',
+        'Cari cepat nama menu atau filter statusnya (Sehat, Waspada, Kritis, atau Rugi).',
+        'Klik "Edit Resep" di ujung kanan baris mana saja untuk menyesuaikan takaran atau harga jual.',
       ],
       tip: isEmpty
-        ? 'Yuk mulai dari langkah 1: tambahkan bahan baku pertamamu!'
+        ? 'Yuk mulai dari langkah 1: tambahkan bahan baku pertamamu di menu Daftar Bahan!'
         : 'Selamat mencoba seluruh fitur Taka!',
     },
   ];
@@ -118,25 +133,35 @@ export function DashboardTour({
 
   const currentStep = steps[stepIdx] ?? steps[0];
 
+  const findVisibleTarget = useCallback((selector?: string): Element | null => {
+    if (!selector) return null;
+    const nodes = document.querySelectorAll(selector);
+    for (const node of nodes) {
+      const r = node.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return node;
+    }
+    return null;
+  }, []);
+
   const syncSpotlight = useCallback(() => {
     if (!open || !currentStep.targetSelector) {
       setRect(null);
       return;
     }
-    const el = document.querySelector(currentStep.targetSelector);
+    const el = findVisibleTarget(currentStep.targetSelector);
     if (!el) {
       setRect(null);
       return;
     }
     const r = el.getBoundingClientRect();
-    const pad = 8;
+    const pad = 6;
     setRect({
-      top: Math.max(8, r.top - pad),
-      left: Math.max(8, r.left - pad),
-      width: Math.min(window.innerWidth - 16, r.width + pad * 2),
-      height: Math.min(window.innerHeight - 16, r.height + pad * 2),
+      top: Math.max(6, r.top - pad),
+      left: Math.max(6, r.left - pad),
+      width: Math.min(window.innerWidth - 12, r.width + pad * 2),
+      height: Math.min(window.innerHeight - 12, r.height + pad * 2),
     });
-  }, [open, currentStep.targetSelector]);
+  }, [open, currentStep.targetSelector, findVisibleTarget]);
 
   useEffect(() => {
     if (!open) {
@@ -145,20 +170,26 @@ export function DashboardTour({
       return;
     }
     if (currentStep.targetSelector) {
-      const el = document.querySelector(currentStep.targetSelector);
+      const el = findVisibleTarget(currentStep.targetSelector);
       if (el) {
-        const elRect = el.getBoundingClientRect();
-        const headerOffset = 104;
-        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-        // If element is taller than viewport, align its top below sticky header; otherwise center it nicely.
-        const desiredTop =
-          elRect.height > window.innerHeight - headerOffset - 40
-            ? elRect.top + window.scrollY - headerOffset
-            : elRect.top +
-              window.scrollY -
-              Math.max(headerOffset, (window.innerHeight - elRect.height) / 2);
-        const clampedTop = Math.max(0, Math.min(maxScroll, Math.round(desiredTop)));
-        window.scrollTo({ top: clampedTop, behavior: 'smooth' });
+        const isFixedOrSidebar =
+          el.getAttribute('data-tour') === 'sidebar-nav' ||
+          el.getAttribute('data-tour') === 'mobile-nav';
+        if (isFixedOrSidebar) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          const elRect = el.getBoundingClientRect();
+          const headerOffset = 104;
+          const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+          const desiredTop =
+            elRect.height > window.innerHeight - headerOffset - 40
+              ? elRect.top + window.scrollY - headerOffset
+              : elRect.top +
+                window.scrollY -
+                Math.max(headerOffset, (window.innerHeight - elRect.height) / 2);
+          const clampedTop = Math.max(0, Math.min(maxScroll, Math.round(desiredTop)));
+          window.scrollTo({ top: clampedTop, behavior: 'smooth' });
+        }
       }
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -177,7 +208,7 @@ export function DashboardTour({
       window.removeEventListener('resize', syncSpotlight);
       window.removeEventListener('scroll', syncSpotlight);
     };
-  }, [open, stepIdx, currentStep.targetSelector, syncSpotlight]);
+  }, [open, stepIdx, currentStep.targetSelector, findVisibleTarget, syncSpotlight]);
 
   useEffect(() => {
     if (!open) return;
@@ -237,13 +268,15 @@ export function DashboardTour({
             />
           )}
 
-          {/* Smartly dock tour card opposite the spotlighted section (top-right when target is near bottom, bottom-right otherwise) */}
+          {/* Smartly dock tour card opposite the spotlighted section */}
           <div
             className={`fixed inset-0 z-[52] flex p-3.5 sm:p-6 pointer-events-none ${
               rect
-                ? rect.top + rect.height / 2 > window.innerHeight * 0.54
-                  ? 'items-start justify-center sm:justify-end pt-20 sm:pt-24'
-                  : 'items-end justify-center sm:justify-end'
+                ? currentStep.id === 'sidebar'
+                  ? 'items-center justify-center sm:justify-end'
+                  : rect.top + rect.height / 2 > window.innerHeight * 0.54
+                    ? 'items-start justify-center sm:justify-end pt-20 sm:pt-24'
+                    : 'items-end justify-center sm:justify-end'
                 : 'items-end sm:items-center justify-center'
             }`}
           >
@@ -324,7 +357,7 @@ export function DashboardTour({
                 <div className="flex items-center gap-2">
                   {!isLast && (
                     <Button variant="ghost" size="sm" onClick={onClose}>
-                      Lewati
+                      Lewati Tur
                     </Button>
                   )}
                   {!isFirst && (

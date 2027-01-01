@@ -362,7 +362,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-[100dvh] bg-[var(--background)] p-2.5 md:p-[14px] flex gap-[14px] overflow-x-clip">
       {isDesktop ? (
-        <aside className="hidden lg:block w-[252px] shrink-0 sticky top-[14px] h-[calc(100dvh-28px)]">
+        <aside
+          data-tour="sidebar-nav"
+          className="hidden lg:block w-[252px] shrink-0 sticky top-[14px] h-[calc(100dvh-28px)]"
+        >
           {sidebarContent}
         </aside>
       ) : (
@@ -601,6 +604,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile & Tablet Floating Pill Tab Bar */}
       <nav
+        data-tour="mobile-nav"
         aria-label="Navigasi cepat mobile"
         className="lg:hidden fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[480px] z-40 flex items-center justify-around gap-1 rounded-full bg-[var(--card)]/95 backdrop-blur-md p-1.5 shadow-[var(--shadow-overlay)]"
       >
